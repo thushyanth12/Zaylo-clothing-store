@@ -163,6 +163,24 @@ button, input {
   color: var(--accent-crimson);
 }
 
+.mobile-drawer nav a {
+  font-family: 'Cormorant Garamond', 'Times New Roman', serif;
+  font-size: 1.5rem;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  text-decoration: none;
+  color: var(--ink);
+  display: block;                
+  padding: 12px 0;
+  transition: color 0.25s ease, padding-left 0.25s ease;
+}
+
+.mobile-drawer nav a:hover,
+.mobile-drawer nav a:focus-visible,
+.mobile-drawer nav a:active {
+  color: var(--accent-crimson);
+  padding-left: 8px;
+}
 .header-actions {
   display: flex;
   align-items: center;
@@ -2146,13 +2164,49 @@ button, input {
 
 .live-fitting-ticket {
   position: relative;
-  background: var(--bg-paper);
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--radius-md);
-  padding: 22px;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  padding: 52px 26px 28px;
+  background:
+    radial-gradient(circle at 50% 22px, #fff 0 6px, #a98b55 7px 11px, transparent 12px),
+    repeating-linear-gradient(45deg, rgba(90,60,30,.05) 0 2px, transparent 2px 5px),
+    #e8d9bd;
+  border-radius: 0 0 14px 14px;
+  clip-path: polygon(32px 0, calc(100% - 32px) 0, 100% 32px, 100% 100%, 0 100%, 0 32px);
+}
+
+/* stitched seam */
+.live-fitting-ticket::before {
+  content: "";
+  position: absolute;
+  inset: 40px 10px 10px;
+  border: 2px dashed rgba(110,31,40,.5);
+  border-radius: 8px;
+  pointer-events: none;
+}
+.live-fitting-ticket .ticket-row {
+  align-items: baseline;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(47,36,28,.15);
+}
+
+.live-fitting-ticket .ticket-row:last-child {
+  border-bottom: 0;
+}
+
+.live-fitting-ticket .ticket-row span {
+  font-family: "Jost", sans-serif;
+  font-size: .95rem;
+  color: #6f5d4c;
+}
+
+.live-fitting-ticket .ticket-row strong {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: #2f241c;
+  text-align: right;
 }
 
 .ticket-row {
