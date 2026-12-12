@@ -230,6 +230,7 @@
 
     function renderHeroSizes(g) {
       if (!heroSizeRow) return;
+      heroSizeRow.hidden = g.sizes.length <= 1;
       if (!g.sizes.includes(selectedHeroSize)) {
         selectedHeroSize = g.sizes[1] || g.sizes[0];
       }
@@ -555,7 +556,9 @@
     detailsWrap.innerHTML = g.details.map((d) => `<span>${d}</span>`).join("");
 
     const sizesWrap = document.getElementById("sheetSizeChips");
+    const sizeSection = document.getElementById("sheetSizeSection");
     sizesWrap.innerHTML = "";
+    sizeSection.hidden = g.sizes.length <= 1;
     g.sizes.forEach((sz) => {
       const btn = document.createElement("button");
       btn.type = "button";
@@ -833,14 +836,17 @@
   }
 
   /* ========================================================================
-     5. TEXTILE REEL (PINNED HORIZONTAL SCROLL + JELLY RIBBON)
+     5. TEXTILE REEL (BUTTON-CONTROLLED + JELLY RIBBON)
      ======================================================================== */
   function initTextileReel() {
     const section = document.getElementById("textile-reel");
     const track = document.getElementById("reelTrack");
+    const viewport = section.querySelector(".reel-viewport");
     const counter = document.getElementById("reelCounter");
     const progressFill = document.getElementById("reelProgressFill");
     const swapWord = document.getElementById("reelSwapWord");
+    const prevBtn = document.getElementById("reelPrev");
+    const nextBtn = document.getElementById("reelNext");
 
     const words = ["Woven", "Dyed", "Tailored"];
     let wordIdx = 0;
@@ -869,21 +875,48 @@
       return card;
     });
 
-    let reelTop = 0;
-    let reelSpan = 1;
-    let maxX = 0;
-    let currentX = 0;
-    let lastShownIdx = -1;
+    let desktopIndex = 0;
+    let desktopStep = 0;
+    let desktopMaxX = 0;
+    let desktopMaxIndex = 0;
 
-    function measure() {
-      const rect = section.getBoundingClientRect();
-      reelTop = rect.top + window.scrollY;
-      reelSpan = Math.max(1, section.offsetHeight - window.innerHeight);
-      maxX = Math.max(0, track.scrollWidth - window.innerWidth + 48);
+    function updateDesktopReel() {
+      if (window.innerWidth <= 768) return;
+      const targetX = Math.min(desktopIndex * desktopStep, desktopMaxX);
+      track.style.transform = `translate3d(${-targetX}px, 0, 0)`;
+      counter.textContent = `${String(desktopIndex + 1).padStart(2, "0")} / ${String(cards.length).padStart(2, "0")}`;
+      const progress = desktopMaxIndex > 0 ? desktopIndex / desktopMaxIndex : 0;
+      progressFill.style.width = `${(progress * 100).toFixed(1)}%`;
+      prevBtn.disabled = desktopIndex === 0;
+      nextBtn.disabled = desktopIndex >= desktopMaxIndex;
     }
 
-    measure();
-    window.addEventListener("resize", measure);
+    function measureDesktopReel() {
+      if (window.innerWidth <= 768) {
+        track.style.transform = "";
+        cards.forEach((card) => { card.style.transform = ""; });
+        return;
+      }
+      const cardWidth = cards[0]?.getBoundingClientRect().width || 0;
+      const gap = parseFloat(window.getComputedStyle(track).gap) || 0;
+      desktopStep = cardWidth + gap;
+      desktopMaxX = Math.max(0, track.scrollWidth - viewport.clientWidth);
+      desktopMaxIndex = desktopStep > 0 ? Math.ceil(desktopMaxX / desktopStep) : 0;
+      desktopIndex = clamp(desktopIndex, 0, desktopMaxIndex);
+      updateDesktopReel();
+    }
+
+    prevBtn.addEventListener("click", () => {
+      desktopIndex = Math.max(0, desktopIndex - 1);
+      updateDesktopReel();
+    });
+
+    nextBtn.addEventListener("click", () => {
+      desktopIndex = Math.min(desktopMaxIndex, desktopIndex + 1);
+      updateDesktopReel();
+    });
+
+    window.addEventListener("resize", measureDesktopReel);
 
     // Jelly ribbon state
     const jellyPath = document.getElementById("jellyPath");
@@ -905,68 +938,25 @@
       if (window.innerWidth <= 768) {
         track.style.transform = "";
         cards.forEach((c) => { c.style.transform = ""; });
-        requestAnimationFrame(tick);
-        return;
+      } else if (!prefersReducedMotion) {
+        const wave = Math.sin(time * 0.0022) * 16 + pointerOffsetY;
+        jellyPath.setAttribute("d", `M 0 45 Q 360 ${45 - wave} 720 45 T 1440 45`);
+        ribbonOffset = (ribbonOffset - 0.04) % 50;
+        jellyTextPath.setAttribute("startOffset", `${ribbonOffset}%`);
       }
-      const y = window.scrollY;
-      const inView = y + window.innerHeight >= reelTop - 100 && y <= reelTop + section.offsetHeight + 100;
-
-      if (inView) {
-        const p = clamp((y - reelTop) / reelSpan, 0, 1);
-        const targetX = -p * maxX;
-        currentX += (targetX - currentX) * (prefersReducedMotion ? 1 : 0.12);
-
-        const velocity = targetX - currentX;
-        const wobble = prefersReducedMotion ? 0 : clamp(velocity * 0.03, -6, 6);
-
-        track.style.transform = `translate3d(${currentX.toFixed(1)}px, 0, 0)`;
-        cards.forEach((c) => {
-          c.style.transform = `rotate(${wobble.toFixed(2)}deg)`;
-        });
-
-        progressFill.style.width = `${(p * 100).toFixed(1)}%`;
-        const idx = clamp(Math.floor(p * cards.length), 0, cards.length - 1);
-        if (idx !== lastShownIdx) {
-          lastShownIdx = idx;
-          counter.textContent = `${String(idx + 1).padStart(2, "0")} / ${String(cards.length).padStart(2, "0")}`;
-        }
-
-        if (!prefersReducedMotion) {
-          const wave = Math.sin(time * 0.0022) * 16 + pointerOffsetY;
-          jellyPath.setAttribute("d", `M 0 45 Q 360 ${45 - wave} 720 45 T 1440 45`);
-          ribbonOffset = (ribbonOffset - 0.04) % 50;
-          jellyTextPath.setAttribute("startOffset", `${ribbonOffset}%`);
-        }
-      }
-      // Mobile native horizontal scroll progress for Textile Reel
-    const reelViewport = section.querySelector(".reel-viewport");
-    if (reelViewport) {
-      reelViewport.addEventListener("scroll", () => {
-        if (window.innerWidth > 768) return;
-        const maxScroll = Math.max(1, reelViewport.scrollWidth - reelViewport.clientWidth);
-        const p = clamp(reelViewport.scrollLeft / maxScroll, 0, 1);
-        progressFill.style.width = `${(p * 100).toFixed(1)}%`;
-        const idx = clamp(Math.round(p * (cards.length - 1)), 0, cards.length - 1);
-        counter.textContent = `${String(idx + 1).padStart(2, "0")} / ${String(cards.length).padStart(2, "0")}`;
-      }, { passive: true });
+      requestAnimationFrame(tick);
     }
 
-    requestAnimationFrame(tick);
-    }
+    viewport.addEventListener("scroll", () => {
+      if (window.innerWidth > 768) return;
+      const maxScroll = Math.max(1, viewport.scrollWidth - viewport.clientWidth);
+      const p = clamp(viewport.scrollLeft / maxScroll, 0, 1);
+      progressFill.style.width = `${(p * 100).toFixed(1)}%`;
+      const idx = clamp(Math.round(p * (cards.length - 1)), 0, cards.length - 1);
+      counter.textContent = `${String(idx + 1).padStart(2, "0")} / ${String(cards.length).padStart(2, "0")}`;
+    }, { passive: true });
 
-    // Mobile native horizontal scroll progress for Textile Reel
-    const reelViewport = section.querySelector(".reel-viewport");
-    if (reelViewport) {
-      reelViewport.addEventListener("scroll", () => {
-        if (window.innerWidth > 768) return;
-        const maxScroll = Math.max(1, reelViewport.scrollWidth - reelViewport.clientWidth);
-        const p = clamp(reelViewport.scrollLeft / maxScroll, 0, 1);
-        progressFill.style.width = `${(p * 100).toFixed(1)}%`;
-        const idx = clamp(Math.round(p * (cards.length - 1)), 0, cards.length - 1);
-        counter.textContent = `${String(idx + 1).padStart(2, "0")} / ${String(cards.length).padStart(2, "0")}`;
-      }, { passive: true });
-    }
-
+    measureDesktopReel();
     requestAnimationFrame(tick);
   }
 

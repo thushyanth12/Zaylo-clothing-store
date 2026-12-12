@@ -247,7 +247,7 @@
       </div>
     </section>
 
-    <!-- 5. TEXTILE REEL (PINNED HORIZONTAL SCROLL + JELLY RIBBON) -->
+    <!-- 5. TEXTILE REEL (BUTTON-CONTROLLED + JELLY RIBBON) -->
     <section class="reel-section" id="textile-reel">
       <div class="reel-sticky" id="reelSticky">
         <div class="reel-top">
@@ -255,7 +255,17 @@
             <span class="reel-swap" id="reelSwapWord">Woven</span>
             <span class="reel-static">to last.</span>
           </h2>
-          <div class="reel-counter" id="reelCounter">01 / 08</div>
+          <div class="reel-top-actions">
+            <div class="reel-counter" id="reelCounter">01 / 08</div>
+            <div class="reel-nav" aria-label="Textile reel navigation">
+              <button class="icon-circle-btn" id="reelPrev" type="button" aria-label="Previous textile">
+                <i class="ph ph-arrow-left" aria-hidden="true"></i>
+              </button>
+              <button class="icon-circle-btn" id="reelNext" type="button" aria-label="Next textile">
+                <i class="ph ph-arrow-right" aria-hidden="true"></i>
+              </button>
+            </div>
+          </div>
         </div>
 
         <div class="reel-viewport">
@@ -553,7 +563,7 @@
           <div class="sheet-product-price" id="sheetProductPrice"></div>
           <p class="sheet-product-desc" id="sheetProductDesc"></p>
           <div class="sheet-details-chips" id="sheetProductDetails"></div>
-          <div class="sheet-size-section">
+          <div class="sheet-size-section" id="sheetSizeSection">
             <span class="group-label">Select Size</span>
             <div class="sheet-size-chips" id="sheetSizeChips"></div>
           </div>
