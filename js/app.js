@@ -16,6 +16,7 @@
 
   // Shared Capsule State: key = `${garmentId}::${size}`
   const capsuleState = new Map();
+  const wishlistState = new Set();
   let toastTimer = null;
 
   function showToast(msg) {
@@ -27,6 +28,45 @@
     toastTimer = setTimeout(() => {
       toast.setAttribute("hidden", "");
     }, 2000);
+  }
+
+  function renderWishlist() {
+    const saved = DATA.signatureGarments.filter((g) => wishlistState.has(g.id));
+    const count = saved.length;
+    const headerCount = document.getElementById("headerWishlistCount");
+    const mobileCount = document.getElementById("mobileWishlistCount");
+    const list = document.getElementById("wishlistSheetList");
+    const label = document.getElementById("wishlistSheetCount");
+    [headerCount, mobileCount].forEach((el) => {
+      if (!el) return;
+      el.textContent = String(count);
+      el.toggleAttribute("hidden", count === 0);
+    });
+    if (!list || !label) return;
+    label.textContent = count ? `${count} ${count === 1 ? "piece" : "pieces"} saved` : "Nothing saved yet";
+    list.innerHTML = count ? "" : '<div class="sheet-bag-empty">Save pieces as you explore them. They will stay separate from your fitting bag.</div>';
+    saved.forEach((g) => {
+      const item = document.createElement("div");
+      item.className = "sheet-bag-item";
+      item.innerHTML = `<img src="${g.image}" alt="${g.name}" /><div><strong>${g.name}</strong><span>${g.color} · ${formatPrice(g.price)}</span></div><button type="button" class="picker-wishlist-btn" aria-label="Remove ${g.name} from wishlist"><i class="ph ph-heart-break" aria-hidden="true"></i></button>`;
+      item.querySelector("button").addEventListener("click", () => {
+        wishlistState.delete(g.id);
+        renderWishlist();
+      });
+      item.querySelector("img").addEventListener("click", () => openProductSheet(g));
+      list.appendChild(item);
+    });
+  }
+
+  function toggleWishlist(garment) {
+    if (wishlistState.has(garment.id)) {
+      wishlistState.delete(garment.id);
+      showToast(`${garment.name} removed from saved pieces`);
+    } else {
+      wishlistState.add(garment.id);
+      showToast(`${garment.name} saved for later`);
+    }
+    renderWishlist();
   }
 
   /* ========================================================================
@@ -501,7 +541,7 @@
     const backdrop = document.getElementById("productSheetBackdrop");
     if (!backdrop) return;
     activeSheetGarment = g;
-    activeSheetSize = g.sizes[1] || g.sizes[0];
+    activeSheetSize = "";
 
     document.getElementById("sheetProductImg").src = g.image;
     document.getElementById("sheetProductImg").alt = g.name;
@@ -519,7 +559,7 @@
     g.sizes.forEach((sz) => {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = `sheet-size-chip ${sz === activeSheetSize ? "is-selected" : ""}`;
+      btn.className = "sheet-size-chip";
       btn.textContent = sz;
       btn.addEventListener("click", () => {
         activeSheetSize = sz;
@@ -542,6 +582,11 @@
     });
     prodAdd?.addEventListener("click", () => {
       if (!activeSheetGarment) return;
+      if (!activeSheetSize) {
+        showToast("Choose a size before adding this piece");
+        document.getElementById("sheetSizeChips")?.focus?.();
+        return;
+      }
       addToCapsule(activeSheetGarment, activeSheetSize);
       showToast(`Added ${activeSheetGarment.name} (${activeSheetSize})`);
       prodBackdrop?.setAttribute("hidden", "");
@@ -552,6 +597,10 @@
     const bagNavBtn = document.getElementById("mobileBagNavBtn");
     const headerBagPill = document.getElementById("headerBagPill");
     const bagFittingBtn = document.getElementById("bagSheetFittingBtn");
+    const wishlistBackdrop = document.getElementById("wishlistSheetBackdrop");
+    const wishlistClose = document.getElementById("wishlistSheetClose");
+    const wishlistBtn = document.getElementById("mobileWishlistBtn");
+    const wishlistNavBtn = document.getElementById("mobileWishlistNavBtn");
 
     function openBagSheet(e) {
       if (window.innerWidth <= 768 && bagBackdrop) {
@@ -567,6 +616,18 @@
       if (e.target === bagBackdrop) bagBackdrop.setAttribute("hidden", "");
     });
     bagFittingBtn?.addEventListener("click", () => bagBackdrop?.setAttribute("hidden", ""));
+    function openWishlistSheet() {
+      if (window.innerWidth <= 768 && wishlistBackdrop) {
+        renderWishlist();
+        wishlistBackdrop.removeAttribute("hidden");
+      }
+    }
+    wishlistBtn?.addEventListener("click", openWishlistSheet);
+    wishlistNavBtn?.addEventListener("click", openWishlistSheet);
+    wishlistClose?.addEventListener("click", () => wishlistBackdrop?.setAttribute("hidden", ""));
+    wishlistBackdrop?.addEventListener("click", (e) => {
+      if (e.target === wishlistBackdrop) wishlistBackdrop.setAttribute("hidden", "");
+    });
 
     // Bottom Nav active tab highlight
     const navItems = document.querySelectorAll(".bottom-nav-item");
@@ -582,8 +643,10 @@
       if (e.key === "Escape") {
         prodBackdrop?.setAttribute("hidden", "");
         bagBackdrop?.setAttribute("hidden", "");
+        wishlistBackdrop?.setAttribute("hidden", "");
       }
     });
+    renderWishlist();
   }
 
   function initCapsulePicker() {
@@ -644,15 +707,24 @@
           </div>
           <div class="picker-row-actions">
             <select class="size-select" aria-label="Size for ${g.name}">${sizeOptions}</select>
-            <button type="button" class="icon-circle-btn" aria-label="Add ${g.name} to capsule">
-              <i class="ph ph-plus" aria-hidden="true"></i>
-            </button>
+            <div class="picker-card-tools">
+              <button type="button" class="picker-wishlist-btn ${wishlistState.has(g.id) ? "is-saved" : ""}" aria-label="${wishlistState.has(g.id) ? "Remove" : "Save"} ${g.name}">
+                <i class="ph ${wishlistState.has(g.id) ? "ph-heart-fill" : "ph-heart"}" aria-hidden="true"></i>
+              </button>
+              <button type="button" class="icon-circle-btn picker-add-btn" aria-label="Add ${g.name} to capsule">
+                <i class="ph ph-plus" aria-hidden="true"></i>
+              </button>
+            </div>
           </div>
         `;
         const select = row.querySelector("select");
-        row.querySelector("button").addEventListener("click", () => {
+        row.querySelector(".picker-add-btn").addEventListener("click", () => {
           addToCapsule(g, select.value);
           showToast(`Added ${g.name} (${select.value})`);
+        });
+        row.querySelector(".picker-wishlist-btn").addEventListener("click", () => {
+          toggleWishlist(g);
+          renderList();
         });
         row.querySelector(".picker-row-media").addEventListener("click", () => openProductSheet(g));
         row.querySelector(".picker-row-info").addEventListener("click", () => openProductSheet(g));
@@ -1330,10 +1402,12 @@
     const zoneImg = document.getElementById("fittingZoneImage");
     const guestCountEl = document.getElementById("guestCount");
     const formError = document.getElementById("formError");
+    const formSuccess = document.getElementById("formSuccess");
     const stamp = document.getElementById("ticketStamp");
 
     let selectedDate = "";
-    let selectedTime = "14:00";
+    let selectedTime = "";
+    let selectedZone = "";
     let guests = 1;
 
     // Next 7 days
@@ -1353,18 +1427,13 @@
       btn.textContent = isClosed ? `${label} (Closed)` : label;
       btn.disabled = isClosed;
 
-      if (!isClosed && !selectedDate) {
-        selectedDate = label;
-        btn.classList.add("is-selected");
-        ticketDate.textContent = label;
-      }
-
       btn.addEventListener("click", () => {
         dateChips.querySelectorAll(".choice-chip").forEach((c) => c.classList.remove("is-selected"));
         btn.classList.add("is-selected");
         selectedDate = label;
         ticketDate.textContent = label;
         stamp.setAttribute("hidden", "");
+        formSuccess.setAttribute("hidden", "");
       });
       dateChips.appendChild(btn);
     }
@@ -1373,7 +1442,7 @@
     slots.forEach((slot) => {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = `choice-chip ${slot === selectedTime ? "is-selected" : ""}`;
+      btn.className = "choice-chip";
       btn.textContent = slot;
       btn.addEventListener("click", () => {
         timeChips.querySelectorAll(".choice-chip").forEach((c) => c.classList.remove("is-selected"));
@@ -1381,15 +1450,16 @@
         selectedTime = slot;
         ticketTime.textContent = slot;
         stamp.setAttribute("hidden", "");
+        formSuccess.setAttribute("hidden", "");
       });
       timeChips.appendChild(btn);
     });
-    ticketTime.textContent = selectedTime;
+    ticketTime.textContent = "Not selected";
 
     DATA.fittingZones.forEach((z, idx) => {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = `zone-card ${idx === 0 ? "is-selected" : ""}`;
+      btn.className = "zone-card";
       btn.innerHTML = `
         <img src="${z.image}" alt="${z.name}" loading="lazy" />
         <div>
@@ -1401,8 +1471,10 @@
         zoneGrid.querySelectorAll(".zone-card").forEach((c) => c.classList.remove("is-selected"));
         btn.classList.add("is-selected");
         ticketZone.textContent = z.name;
+        selectedZone = z.name;
         zoneImg.src = z.image;
         stamp.setAttribute("hidden", "");
+        formSuccess.setAttribute("hidden", "");
       });
       zoneGrid.appendChild(btn);
     });
@@ -1422,13 +1494,16 @@
       e.preventDefault();
       const name = document.getElementById("guestName").value.trim();
       const phone = document.getElementById("guestPhone").value.trim();
-      if (!name || !phone) {
-        formError.textContent = "Please enter your name and phone number so we can hold your fitting room.";
+      if (!name || !phone || !selectedDate || !selectedTime || !selectedZone) {
+        formError.textContent = "Choose a day, time and studio room, then enter your name and phone number to request a fitting.";
         formError.removeAttribute("hidden");
+        formSuccess.setAttribute("hidden", "");
         return;
       }
       formError.setAttribute("hidden", "");
       stamp.removeAttribute("hidden");
+      formSuccess.textContent = "Your fitting request is confirmed. We’ll keep your selected pieces ready.";
+      formSuccess.removeAttribute("hidden");
     });
   }
 

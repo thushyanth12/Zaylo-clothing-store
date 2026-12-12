@@ -39,6 +39,10 @@
       <button class="mobile-search-btn" id="mobileSearchBtn" type="button" aria-label="Search garments">
         <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
       </button>
+      <button class="mobile-search-btn mobile-wishlist-btn" id="mobileWishlistBtn" type="button" aria-label="Open wishlist">
+        <i class="ph ph-heart" aria-hidden="true"></i>
+        <span class="header-wishlist-count" id="headerWishlistCount" hidden>0</span>
+      </button>
       <a href="#capsule" class="bag-pill" id="headerBagPill">
         <i class="ph ph-tote" aria-hidden="true"></i>
         <span>Bag</span>
@@ -435,6 +439,7 @@
             </div>
 
             <div class="form-error" id="formError" role="alert" hidden></div>
+            <div class="form-success" id="formSuccess" role="status" hidden></div>
 
             <button type="submit" class="btn btn-primary btn-full">
               <span>Confirm fitting &amp; hold items</span>
@@ -465,7 +470,7 @@
             </div>
             <div class="ticket-row">
               <span>Room</span>
-              <strong id="ticketZone">Main Tailor Table</strong>
+              <strong id="ticketZone">Not selected</strong>
             </div>
             <div class="ticket-row">
               <span>Guests</span>
@@ -508,16 +513,19 @@
     </a>
     <a href="#capsule" class="bottom-nav-item" data-nav="capsule">
       <i class="ph ph-squares-four" aria-hidden="true"></i>
-      <span>Shop</span>
+      <span>Explore</span>
     </a>
-    <a href="#lookbook" class="bottom-nav-item" data-nav="lookbook">
-      <i class="ph ph-book-open" aria-hidden="true"></i>
-      <span>Lookbook</span>
+    <a href="#capsule" class="bottom-nav-item" data-nav="capsule">
+      <i class="ph ph-coat-hanger" aria-hidden="true"></i>
+      <span>Build look</span>
     </a>
-    <a href="#fitting" class="bottom-nav-item" data-nav="fitting">
-      <i class="ph ph-calendar-check" aria-hidden="true"></i>
-      <span>Fitting</span>
-    </a>
+    <button type="button" class="bottom-nav-item" id="mobileWishlistNavBtn" data-nav="wishlist">
+      <span class="bottom-nav-icon-wrap">
+        <i class="ph ph-heart" aria-hidden="true"></i>
+        <span class="bottom-nav-badge" id="mobileWishlistCount" hidden>0</span>
+      </span>
+      <span>Wishlist</span>
+    </button>
     <button type="button" class="bottom-nav-item" id="mobileBagNavBtn" data-nav="bag">
       <span class="bottom-nav-icon-wrap">
         <i class="ph ph-tote" aria-hidden="true"></i>
@@ -586,6 +594,21 @@
           <i class="ph ph-arrow-right" aria-hidden="true"></i>
         </a>
       </div>
+    </div>
+  </div>
+
+  <!-- Saved pieces are kept separate from the fitting bag. -->
+  <div class="bottom-sheet-backdrop" id="wishlistSheetBackdrop" hidden>
+    <div class="bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="wishlistSheetTitle">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <div>
+          <h3 id="wishlistSheetTitle">Saved pieces</h3>
+          <span class="sheet-subtitle" id="wishlistSheetCount">Nothing saved yet</span>
+        </div>
+        <button type="button" class="sheet-close" id="wishlistSheetClose" aria-label="Close wishlist"><i class="ph ph-x" aria-hidden="true"></i></button>
+      </div>
+      <div class="sheet-bag-list" id="wishlistSheetList"></div>
     </div>
   </div>
 

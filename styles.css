@@ -2094,6 +2094,16 @@ button, input {
   margin-bottom: 14px;
 }
 
+.form-success {
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: #EAF6ED;
+  color: #236B40;
+  font-size: 0.86rem;
+  font-weight: 600;
+  margin-bottom: 14px;
+}
+
 .fitting-ticket-col {
   display: flex;
   flex-direction: column;
@@ -2623,50 +2633,79 @@ button, input {
   .main-nav { display: none; }
   .mobile-menu-btn { display: inline-flex; }
   .hero-grid { grid-template-columns: 1fr; text-align: left; }
+  .hero-info, .turntable-stage { min-width: 0; }
   .capsule-layout { grid-template-columns: 1fr; }
-  .capsule-picker { order: -1; }
-  .capsule-board-wrap { position: static; }
+  .capsule-picker { order: -1; min-width: 0; width: 100%; }
+  .capsule-board-wrap { position: static; min-width: 0; width: 100%; }
   .sets-grid { grid-template-columns: repeat(2, 1fr); }
   .offer-card { grid-template-columns: 1fr; padding: 28px; }
   .fitting-card { grid-template-columns: 1fr; padding: 24px; }
 }
 
 @media (max-width: 768px) {
+  section[id] {
+    scroll-margin-top: 68px;
+  }
   .site-header {
     top: 0;
     left: 0;
     transform: none;
     width: 100%;
+    gap: 8px;
     border-radius: 0;
     border-left: none;
     border-right: none;
     border-top: none;
-    padding: calc(8px + env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 8px max(14px, env(safe-area-inset-left));
+    padding: calc(8px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
     min-height: 56px;
+  }
+  .header-actions {
+    gap: 6px;
+    flex-shrink: 0;
   }
   .hours-pill {
     display: none;
   }
   .mobile-search-btn {
     display: inline-flex;
-    width: 44px;
-    height: 44px;
+    width: 38px;
+    height: 38px;
     border-radius: 50%;
     border: 1px solid var(--border-subtle);
     background: var(--bg-surface);
     color: var(--ink);
     align-items: center;
     justify-content: center;
-    font-size: 1.15rem;
+    font-size: 1.05rem;
     cursor: pointer;
+    flex-shrink: 0;
+  }
+  .mobile-wishlist-btn { position: relative; }
+  .header-wishlist-count {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--accent-crimson);
+    color: #fff;
+    font-size: 0.64rem;
+    line-height: 17px;
+    font-weight: 700;
   }
   .mobile-menu-btn {
-    width: 44px;
-    height: 44px;
+    width: 38px;
+    height: 38px;
+    flex-shrink: 0;
   }
   .bag-pill {
-    min-height: 44px;
-    padding: 6px 12px;
+    min-height: 38px;
+    padding: 5px 10px;
+    gap: 5px;
+    font-size: 0.78rem;
+    flex-shrink: 0;
   }
   .mobile-search-bar {
     display: block;
@@ -2935,15 +2974,35 @@ button, input {
   .picker-row-actions {
     margin-top: auto;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 6px;
   }
-  .size-select {
-    flex: 1;
+  .picker-card-tools { display: flex; gap: 6px; flex-shrink: 0; }
+  .picker-wishlist-btn,
+  .picker-card-tools .icon-circle-btn {
+    flex: 0 0 38px;
+    width: 38px;
+    height: 38px;
+    min-height: 38px;
+    border: 1px solid var(--border-strong);
+    border-radius: 50%;
+    background: var(--bg-surface);
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .picker-wishlist-btn.is-saved {
+    color: var(--accent-crimson);
+    border-color: var(--accent-crimson);
+    background: #FAF0EE;
+  }
+  .picker-row .size-select {
+    flex: 1 1 54px;
     min-width: 0;
-    min-height: 44px;
-    font-size: 16px;
+    min-height: 38px;
+    padding: 4px 6px;
+    font-size: 15px;
   }
 
   /* Native Touch-Swipe Snap Rails (Sets, Textile Reel, Showroom) */
@@ -3175,6 +3234,41 @@ button, input {
   .form-row-split,
   .zone-grid {
     grid-template-columns: 1fr;
+  }
+  .offer-card,
+  .fitting-card {
+    padding: 20px 16px;
+    gap: 18px;
+  }
+  .picker-card-tools .icon-circle-btn,
+  .picker-row .size-select {
+    min-height: 38px;
+  }
+}
+
+@media (max-width: 380px) {
+  .site-header {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .mobile-search-btn,
+  .mobile-menu-btn {
+    width: 34px;
+    height: 34px;
+    font-size: 1rem;
+  }
+  .bag-pill {
+    min-height: 34px;
+    padding: 4px 8px;
+  }
+  .bag-pill > span:not(.bag-count) {
+    display: none;
+  }
+  .picker-list {
+    gap: 8px;
+  }
+  .picker-row {
+    padding: 8px;
   }
 }
 
