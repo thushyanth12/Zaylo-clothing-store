@@ -3,52 +3,41 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#F6F2EA" />
+    <meta name="theme-color" content="#F5EFE6" />
+    <link rel="icon" href="data:," />
     <title>Zaylo — Handloom Menswear &amp; Coastal Tailoring</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
-    <script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
-    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="assets/fonts/store.css" />
+    <link rel="stylesheet" href="styles.css?v=9" />
   </head>
 <body>
   <!-- Floating Site Navigation -->
   <header class="site-header" id="siteHeader">
     <a href="#hero" class="brand-mark" aria-label="Zaylo home">
-      <svg class="brand-logo-svg" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <rect x="1.5" y="1.5" width="29" height="29" rx="8" fill="#181615"/>
-        <path d="M9.5 10.5H22.5L10 21.5H22.5" stroke="#F6F2EA" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-        <circle cx="22.5" cy="10.5" r="2.2" fill="#E3A832"/>
-      </svg>
       <span class="brand-word">ZAYLO</span>
     </a>
 
     <nav class="main-nav" aria-label="Primary">
-      <a href="#hero">Featured</a>
-      <a href="#capsule">Build a Look</a>
+      <a href="#hero">Home</a>
+      <a href="#catalogue">Catalogue</a>
       <a href="#workshop">Workshop</a>
       <a href="#lookbook">Lookbook</a>
-      <a href="#fitting">Book Fitting</a>
+      <a href="#fitting">Fitting demo</a>
     </nav>
 
     <div class="header-actions">
-      <div class="hours-pill" id="hoursPill" aria-live="polite">
-        <span class="hours-dot"></span>
-        <span id="hoursText">Checking hours…</span>
-      </div>
       <button class="mobile-search-btn" id="mobileSearchBtn" type="button" aria-label="Search garments">
         <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
       </button>
-      <button class="mobile-search-btn mobile-wishlist-btn" id="mobileWishlistBtn" type="button" aria-label="Open wishlist">
+      <button class="header-wishlist-btn mobile-wishlist-btn" id="mobileWishlistBtn" type="button" aria-label="Open wishlist">
         <i class="ph ph-heart" aria-hidden="true"></i>
         <span class="header-wishlist-count" id="headerWishlistCount" hidden>0</span>
       </button>
-      <a href="#capsule" class="bag-pill" id="headerBagPill">
+      <button type="button" class="bag-pill" id="headerBagPill" aria-label="Open shopping bag">
         <i class="ph ph-tote" aria-hidden="true"></i>
         <span>Bag</span>
-        <span class="bag-count" id="headerBagCount">0</span>
-      </a>
-      <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle navigation" aria-expanded="false">
+        <span class="bag-count" id="headerBagCount" hidden>0</span>
+      </button>
+      <button class="mobile-menu-btn" id="mobileMenuBtn" aria-controls="mobileDrawer" aria-label="Toggle navigation" aria-expanded="false">
         <i class="ph ph-list" aria-hidden="true"></i>
       </button>
     </div>
@@ -68,142 +57,138 @@
   <!-- Mobile Nav Drawer -->
   <div class="mobile-drawer" id="mobileDrawer" hidden>
     <nav aria-label="Mobile navigation">
-      <a href="#hero">Featured Pieces</a>
-      <a href="#capsule">Build Your Outfit</a>
+      <a href="#hero">Home</a>
+      <a href="#catalogue">Catalogue</a>
+      <button type="button" id="drawerWishlistBtn" aria-controls="wishlistSheetBackdrop">
+        Wishlist <span class="bag-count" id="drawerWishlistCount" hidden>0</span>
+      </button>
       <a href="#workshop">The Workshop</a>
       <a href="#studio-strips">Inside the Studio</a>
       <a href="#textile-reel">Fabric Guide</a>
       <a href="#lookbook">Lookbook</a>
-      <a href="#fitting">Book a Fitting</a>
+      <a href="#fitting">Fitting demo</a>
     </nav>
   </div>
 
   <main>
-    <!-- 1. HERO: ROTATING GARMENT TURNTABLE -->
+    <!-- 1. HERO: FULL-BLEED ATELIER PHOTO + SKY CUTOUT -->
     <section class="hero-section" id="hero">
-      <div class="hero-grid">
-        <div class="hero-info">
-          <div class="hero-meta-row">
-            <span class="garment-category" id="heroCategory">Outerwear</span>
-            <span class="garment-weight" id="heroWeight">14 oz Kerala Cotton Canvas</span>
-          </div>
-          <h1 class="hero-title" id="heroTitle">Waxed Canvas Chore Jacket</h1>
-          <p class="hero-desc" id="heroDesc">
-            Dry-waxed coastal canvas coat with horn buttons, deep bellows pockets, and a corduroy-lined collar.
-          </p>
-          <div class="hero-price-row">
-            <span class="hero-price" id="heroPrice">₹1,999</span>
-            <span class="hero-color" id="heroColor">Deep Madder</span>
-          </div>
-          <div class="hero-size-row" id="heroSizeRow" aria-label="Quick select size">
-            <!-- Populated by app.js for mobile quick-add -->
-          </div>
+      <div class="hero-corners" aria-label="Atelier location and hours">
+        <span class="hero-corner-detail">18 Princess St, Fort Kochi</span>
+        <span class="hero-corner-detail hero-corner-hours" id="heroHoursDetail" aria-live="polite">Tue–Sun studio hours</span>
+      </div>
+
+      <div class="hero-stage" id="heroStage">
+        <div class="hero-camera" id="heroCamera">
+          <img
+            class="hero-bg"
+            src="assets/responsive/hero-atelier-1344.webp"
+            alt="Zaylo Fort Kochi atelier facade with madder waxed canvas chore jacket, indigo overshirt, and knit sweater on a teak rack"
+          />
+          <div class="hero-wordmark" aria-hidden="true"><span>ZAYLO</span></div>
+          <img
+            class="hero-cutout"
+            src="assets/responsive/hero-atelier-cutout-1344.webp"
+            alt=""
+            aria-hidden="true"
+          />
+        </div>
+      </div>
+
+      <div class="hero-foreground">
+        <div class="hero-copy-block">
+          <h1 class="hero-title" id="heroTitle">Wear heavy handloom cut to your frame.</h1>
           <div class="hero-cta-row">
-            <button class="btn btn-primary" id="inspectGarmentBtn" type="button">
-              <i class="ph ph-magnifying-glass-plus" aria-hidden="true"></i>
-              <span>View details</span>
-            </button>
-            <button class="btn btn-secondary" id="heroAddBtn" type="button">
-              <i class="ph ph-plus" aria-hidden="true"></i>
-              <span>Add to bag</span>
-            </button>
-          </div>
-          <div class="turntable-controls">
-            <button class="icon-circle-btn" id="turntablePrev" type="button" aria-label="Previous garment">
-              <i class="ph ph-arrow-left" aria-hidden="true"></i>
-            </button>
-            <span class="turntable-index" id="turntableIndex">01 / 08</span>
-            <button class="icon-circle-btn" id="turntableNext" type="button" aria-label="Next garment">
-              <i class="ph ph-arrow-right" aria-hidden="true"></i>
-            </button>
-            <span class="drag-hint">Drag ring or use arrows</span>
+            <a href="#fitting" class="btn hero-primary-btn" id="heroPrimaryCta">Fitting demo</a>
+            <a href="#catalogue" class="hero-secondary-link" id="heroSecondaryCta">Browse catalogue</a>
           </div>
         </div>
 
-        <div class="turntable-stage" id="turntableStage">
-          <!-- Mobile Myntra-style Swipe Showcase (visible <= 768px) -->
-          <div class="mobile-hero-showcase" id="mobileHeroShowcase">
-            <div class="mobile-hero-carousel" id="mobileHeroCarousel" aria-label="Swipeable featured garments">
-              <!-- Populated by app.js -->
-            </div>
-            <div class="mobile-hero-dots" id="mobileHeroDots" aria-hidden="true"></div>
-            <div class="mobile-hero-thumbs" id="mobileHeroThumbs" aria-label="Garment thumbnails"></div>
+        <aside class="hero-offer-card" id="heroOfferCard" aria-label="Featured kit offer">
+          <span class="hero-offer-label">Monsoon Rain Kit · 2 pieces</span>
+          <div class="hero-offer-price-row">
+            <strong class="hero-offer-price">₹2,199</strong>
+            <span class="hero-offer-compare"><s>₹2,498</s> · Save ₹299</span>
           </div>
-
-          <div class="linen-table-disc" id="linenDisc" aria-label="Interactive rotating garment ring">
-            <div class="table-center-seal">
-            </div>
-            <div class="turntable-ring" id="turntableRing">
-              <!-- Populated by app.js -->
-            </div>
-          </div>
-
-          <!-- Inspect Overlay (orbiting material details) -->
-          <div class="inspect-overlay" id="inspectOverlay" hidden>
-            <button class="inspect-close" id="inspectClose" type="button" aria-label="Close inspection">
-              <i class="ph ph-x" aria-hidden="true"></i>
-            </button>
-            <div class="inspect-stage">
-              <img id="inspectImage" src="" alt="" />
-              <div class="inspect-orbit" id="inspectOrbit"></div>
-            </div>
-            <div class="inspect-caption">
-              <strong id="inspectTitle"></strong>
-              <span id="inspectMeta"></span>
-            </div>
-          </div>
-        </div>
+          <p class="hero-offer-items">14 oz Waxed Chore Jacket + 320 GSM Waffle Wool Scarf</p>
+        </aside>
       </div>
     </section>
 
-    <!-- 2. BUILD YOUR CAPSULE -->
-    <section class="capsule-section" id="capsule">
+    <!-- 2. PRODUCT CATALOGUE -->
+    <section class="catalogue-section" id="catalogue">
       <div class="section-header-bar">
-        <h2 class="section-heading">Build your outfit</h2>
-        <p class="section-lead">Pick pieces to lay out on the table. We'll steam and hold them for your in-store fitting.</p>
+        <h2 class="section-heading">Catalogue</h2>
+        <p class="section-lead">Browse all 14 small-batch pieces. Filter by category, size, or price, and add items to your bag for an in-store fitting.</p>
       </div>
 
-      <div class="capsule-layout">
-        <!-- Studio Table Drop Zone -->
-        <div class="capsule-board-wrap">
-          <div class="capsule-board" id="capsuleBoard">
-            <div class="board-empty" id="boardEmpty">
-              <i class="ph ph-coat-hanger" aria-hidden="true"></i>
-              <p>No pieces added yet. Choose items on the right to start building your outfit.</p>
-            </div>
-            <div class="board-items" id="boardItems"></div>
+      <div class="catalogue-shell">
+        <div class="catalogue-toolbar">
+          <div class="catalogue-toolbar-left">
+            <button type="button" class="filter-toggle-btn" id="filterToggleBtn" aria-expanded="true" aria-controls="catalogueFilters">
+              <i class="ph ph-sliders-horizontal" aria-hidden="true"></i>
+              <span>Filters</span>
+              <span class="filter-active-badge" id="filterActiveBadge" hidden>0</span>
+            </button>
+            <span class="catalogue-count" id="catalogResultCount">14 pieces</span>
+          </div>
+
+          <div class="catalog-search-wrap">
+            <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
+            <input type="search" id="catalogSearchInput" placeholder="Search garments, fabrics, weights…" aria-label="Search catalogue" />
+          </div>
+
+          <div class="catalogue-sort-wrap">
+            <label for="catalogSortSelect" class="sort-label">Sort</label>
+            <select id="catalogSortSelect" class="sort-select" aria-label="Sort products">
+              <option value="featured">Featured</option>
+              <option value="price-asc">Price: Low to High</option>
+              <option value="price-desc">Price: High to Low</option>
+              <option value="name-asc">Name: A to Z</option>
+            </select>
           </div>
         </div>
 
-        <!-- Garment Picker & Live Ticket -->
-        <div class="capsule-picker">
-          <div class="catalog-search-wrap">
-            <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
-            <input type="search" id="catalogSearchInput" placeholder="Filter by piece, fabric, or color…" aria-label="Filter garments" />
-          </div>
-          <div class="category-tabs" id="capsuleTabs" role="tablist" aria-label="Garment categories">
-            <!-- Populated by app.js -->
-          </div>
+        <div class="active-filter-chips" id="activeFilterChips" hidden></div>
 
-          <div class="picker-list" id="pickerList">
-            <!-- Populated by app.js -->
-          </div>
-
-          <div class="capsule-ticket" id="capsuleTicket">
-            <div class="ticket-head">
-              <strong>Your outfit</strong>
-              <span class="ticket-count" id="ticketItemCount">0 pieces</span>
+        <div class="catalogue-workspace" id="catalogueWorkspace">
+          <div class="filter-drawer-backdrop" id="filterDrawerBackdrop" hidden></div>
+          <aside class="catalogue-filters" id="catalogueFilters" aria-label="Filter catalogue">
+            <div class="filter-drawer-head">
+              <strong>Filter Catalogue</strong>
+              <button type="button" class="filter-drawer-close" id="filterDrawerClose" aria-label="Close filters">
+                <i class="ph ph-x" aria-hidden="true"></i>
+              </button>
             </div>
-            <ul class="ticket-lines" id="ticketLines"></ul>
-            <div class="ticket-footer">
-              <div class="ticket-total-row">
-                <span>Estimated total</span>
-                <strong id="ticketTotal">₹0</strong>
-              </div>
-              <a href="#fitting" class="btn btn-primary btn-full" id="carryToFittingBtn">
-                <span>Book fitting with these items</span>
-                <i class="ph ph-arrow-down-right" aria-hidden="true"></i>
-              </a>
+
+            <div class="filter-group">
+              <h3 class="filter-group-title">Category</h3>
+              <div class="filter-list" id="filterCategoryList"></div>
+            </div>
+
+            <div class="filter-group">
+              <h3 class="filter-group-title">Size</h3>
+              <div class="filter-size-grid" id="filterSizeGrid"></div>
+            </div>
+
+            <div class="filter-group">
+              <h3 class="filter-group-title">Price</h3>
+              <div class="filter-list" id="filterPriceList"></div>
+            </div>
+
+            <div class="filter-group">
+              <h3 class="filter-group-title">Availability</h3>
+              <div class="filter-list" id="filterStockList"></div>
+            </div>
+
+            <button type="button" class="btn btn-secondary btn-full filter-reset-btn" id="filterResetBtn" hidden>
+              Reset all filters
+            </button>
+          </aside>
+
+          <div class="catalogue-grid-wrap">
+            <div class="catalogue-grid" id="catalogueGrid">
+              <!-- Populated by app.js -->
             </div>
           </div>
         </div>
@@ -374,7 +359,7 @@
 
         <div class="compare-footer">
           <p>Not sure whether to go with unwashed denim or a softer washed finish? Slide to compare both.</p>
-          <a href="#fitting" class="btn btn-primary">Book a store fitting</a>
+          <a href="#fitting" class="btn btn-primary">Fitting demo</a>
         </div>
       </div>
     </section>
@@ -388,7 +373,7 @@
 
       <div class="showroom-marquee" id="showroomMarquee">
         <div class="showroom-track" id="showroomTrack">
-          <!-- Populated twice for seamless loop by app.js -->
+          <!-- Populated to fill the visible width by app.js -->
         </div>
       </div>
 
@@ -401,12 +386,12 @@
       </div>
     </section>
 
-    <!-- 10. BOOK A PRIVATE FITTING & PRE-ORDER -->
+    <!-- 10. Fitting demo & PRE-ORDER -->
     <section class="fitting-section" id="fitting">
       <div class="fitting-card">
         <div class="fitting-form-col">
-          <h2 class="section-heading">Book a private fitting</h2>
-          <p class="fitting-lead">Pick a day, time, and fitting room. Any items you added above will be steamed and ready to try on.</p>
+          <h2 class="section-heading">Fitting demo</h2>
+          <p class="fitting-lead">Use the sample details to try a fitting. No appointment or items will be reserved.</p>
 
           <form id="fittingForm" novalidate>
             <div class="form-group">
@@ -427,11 +412,11 @@
             <div class="form-row-split">
               <div class="form-group">
                 <label class="group-label" for="guestName">Your name</label>
-                <input type="text" id="guestName" name="guestName" placeholder="Aarav Menon" required />
+                <input type="text" id="guestName" name="guestName" value="Sample guest" readonly />
               </div>
               <div class="form-group">
                 <label class="group-label" for="guestPhone">Phone</label>
-                <input type="tel" id="guestPhone" name="guestPhone" placeholder="+91 98470 51234" required />
+                <input type="tel" id="guestPhone" name="guestPhone" value="+91 XXXXX XXXXX" readonly />
               </div>
             </div>
 
@@ -452,7 +437,7 @@
             <div class="form-success" id="formSuccess" role="status" hidden></div>
 
             <button type="submit" class="btn btn-primary btn-full">
-              <span>Confirm fitting &amp; hold items</span>
+              <span>Preview fitting</span>
               <i class="ph ph-check" aria-hidden="true"></i>
             </button>
           </form>
@@ -469,7 +454,7 @@
           </div>
 
           <div class="live-fitting-ticket" id="liveFittingTicket">
-            <div class="ticket-stamp" id="ticketStamp" hidden>CONFIRMED</div>
+            <div class="ticket-stamp" id="ticketStamp" hidden>DEMO</div>
             <div class="ticket-row">
               <span>Date</span>
               <strong id="ticketDate">Not selected</strong>
@@ -515,19 +500,19 @@
     </div>
   </footer>
 
-  <!-- 5-Tab Mobile App Bottom Navigation (Myntra/Amazon Style) -->
+  <!-- 5-Tab Mobile App Bottom Navigation -->
   <nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="Mobile app navigation">
     <a href="#hero" class="bottom-nav-item is-active" data-nav="hero">
       <i class="ph ph-house" aria-hidden="true"></i>
       <span>Home</span>
     </a>
-    <a href="#capsule" class="bottom-nav-item" data-nav="capsule">
+    <a href="#catalogue" class="bottom-nav-item" data-nav="catalogue">
       <i class="ph ph-squares-four" aria-hidden="true"></i>
-      <span>Explore</span>
+      <span>Catalogue</span>
     </a>
-    <a href="#capsule" class="bottom-nav-item" data-nav="capsule">
-      <i class="ph ph-coat-hanger" aria-hidden="true"></i>
-      <span>Build look</span>
+    <a href="#workshop" class="bottom-nav-item" data-nav="workshop">
+      <i class="ph ph-scissors" aria-hidden="true"></i>
+      <span>Workshop</span>
     </a>
     <button type="button" class="bottom-nav-item" id="mobileWishlistNavBtn" data-nav="wishlist">
       <span class="bottom-nav-icon-wrap">
@@ -539,15 +524,15 @@
     <button type="button" class="bottom-nav-item" id="mobileBagNavBtn" data-nav="bag">
       <span class="bottom-nav-icon-wrap">
         <i class="ph ph-tote" aria-hidden="true"></i>
-        <span class="bottom-nav-badge" id="mobileBarCount">0</span>
+        <span class="bottom-nav-badge" id="mobileBarCount" hidden>0</span>
       </span>
       <span>Bag</span>
     </button>
   </nav>
 
-  <!-- Slide-Up Product Quick-View Bottom Sheet -->
+  <!-- Product Quick-View Modal / Bottom Sheet -->
   <div class="bottom-sheet-backdrop" id="productSheetBackdrop" hidden>
-    <div class="bottom-sheet" id="productSheet" role="dialog" aria-modal="true" aria-labelledby="sheetProductTitle">
+    <div class="bottom-sheet product-quick-modal" id="productSheet" role="dialog" aria-modal="true" aria-labelledby="sheetProductTitle">
       <div class="sheet-handle" aria-hidden="true"></div>
       <button type="button" class="sheet-close" id="productSheetClose" aria-label="Close product details">
         <i class="ph ph-x" aria-hidden="true"></i>
@@ -557,7 +542,10 @@
           <img id="sheetProductImg" src="" alt="" />
         </div>
         <div class="sheet-product-info">
-          <span class="garment-category" id="sheetProductCat"></span>
+          <div class="sheet-product-topline">
+            <span class="garment-category" id="sheetProductCat"></span>
+            <span class="sheet-stock-label" id="sheetProductStock"></span>
+          </div>
           <h3 id="sheetProductTitle"></h3>
           <p class="sheet-product-meta" id="sheetProductMeta"></p>
           <div class="sheet-product-price" id="sheetProductPrice"></div>
@@ -569,22 +557,25 @@
           </div>
         </div>
       </div>
-      <div class="sheet-sticky-footer">
-        <button type="button" class="btn btn-primary btn-full" id="sheetAddToBagBtn">
-          <i class="ph ph-plus" aria-hidden="true"></i>
-          <span>Add to Outfit Bag</span>
+      <div class="sheet-sticky-footer sheet-product-footer">
+        <button type="button" class="btn btn-secondary" id="sheetWishlistBtn" aria-label="Save to wishlist">
+          <i class="ph ph-heart" aria-hidden="true"></i>
+          <span id="sheetWishlistLabel">Save</span>
+        </button>
+        <button type="button" class="btn btn-primary" id="sheetAddToBagBtn">
+          <span>Add to cart</span>
         </button>
       </div>
     </div>
   </div>
 
-  <!-- Slide-Up Outfit Bag Bottom Sheet -->
-  <div class="bottom-sheet-backdrop" id="bagSheetBackdrop" hidden>
-    <div class="bottom-sheet" id="bagSheet" role="dialog" aria-modal="true" aria-labelledby="bagSheetTitle">
+  <!-- Slide-Over Shopping Bag Drawer / Bottom Sheet -->
+  <div class="bottom-sheet-backdrop drawer-backdrop" id="bagSheetBackdrop" hidden>
+    <div class="bottom-sheet side-drawer" id="bagSheet" role="dialog" aria-modal="true" aria-labelledby="bagSheetTitle">
       <div class="sheet-handle" aria-hidden="true"></div>
       <div class="sheet-header">
         <div>
-          <h3 id="bagSheetTitle">Your Outfit Bag</h3>
+          <h3 id="bagSheetTitle">Your Bag</h3>
           <span class="sheet-subtitle" id="bagSheetCount">0 pieces selected</span>
         </div>
         <button type="button" class="sheet-close" id="bagSheetClose" aria-label="Close bag">
@@ -596,20 +587,20 @@
       </div>
       <div class="sheet-sticky-footer sheet-bag-footer">
         <div class="sheet-bag-total">
-          <span>Estimated total</span>
+          <span>Subtotal</span>
           <strong id="mobileBarTotal">₹0</strong>
         </div>
         <a href="#fitting" class="btn btn-primary" id="bagSheetFittingBtn">
-          <span>Book Fitting</span>
+          <span>Fitting demo</span>
           <i class="ph ph-arrow-right" aria-hidden="true"></i>
         </a>
       </div>
     </div>
   </div>
 
-  <!-- Saved pieces are kept separate from the fitting bag. -->
-  <div class="bottom-sheet-backdrop" id="wishlistSheetBackdrop" hidden>
-    <div class="bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="wishlistSheetTitle">
+  <!-- Slide-Over Wishlist Drawer / Bottom Sheet -->
+  <div class="bottom-sheet-backdrop drawer-backdrop" id="wishlistSheetBackdrop" hidden>
+    <div class="bottom-sheet side-drawer" role="dialog" aria-modal="true" aria-labelledby="wishlistSheetTitle">
       <div class="sheet-handle" aria-hidden="true"></div>
       <div class="sheet-header">
         <div>
@@ -622,12 +613,35 @@
     </div>
   </div>
 
+  <!-- Add-to-Bag Confirmation Popup -->
+  <aside class="cart-popup" id="cartPopup" role="status" aria-live="polite" hidden>
+    <div class="cart-popup-head">
+      <span class="cart-popup-status">
+        <i class="ph-fill ph-check-circle" aria-hidden="true"></i>
+        <span>Added to cart</span>
+      </span>
+      <button type="button" class="cart-popup-close" id="cartPopupClose" aria-label="Dismiss notification">
+        <i class="ph ph-x" aria-hidden="true"></i>
+      </button>
+    </div>
+    <div class="cart-popup-item">
+      <img id="cartPopupImg" src="" alt="" />
+      <div class="cart-popup-info">
+        <strong id="cartPopupName"></strong>
+        <span id="cartPopupMeta"></span>
+        <span class="cart-popup-bag-summary" id="cartPopupSummary"></span>
+      </div>
+    </div>
+    <div class="cart-popup-actions">
+      <button type="button" class="btn btn-secondary btn-sm" id="cartPopupContinue">Continue</button>
+      <button type="button" class="btn btn-primary btn-sm" id="cartPopupViewBag">View bag</button>
+    </div>
+  </aside>
+
   <!-- Toast Feedback -->
   <div class="mobile-toast" id="mobileToast" role="status" aria-live="polite" hidden></div>
 
-  <script src="js/data.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/data.js?v=6"></script>
+  <script src="js/app.js?v=10"></script>
 </body>
 </html>
-
-

@@ -8,7 +8,10 @@
   const DATA = window.STORE_DATA;
   if (!DATA) return;
 
-  const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const mobileLayout = window.matchMedia("(max-width: 768px)");
+  const drawerLayout = window.matchMedia("(max-width: 1024px)");
+  let prefersReducedMotion = reducedMotionQuery.matches;
   const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
   const easeInOut = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
   const inrFormatter = new Intl.NumberFormat("en-IN");
@@ -18,6 +21,7 @@
   const capsuleState = new Map();
   const wishlistState = new Set();
   let toastTimer = null;
+  let cartPopupTimer = null;
 
   function showToast(msg) {
     const toast = document.getElementById("mobileToast");
@@ -30,33 +34,97 @@
     }, 2000);
   }
 
+  function hideCartPopup() {
+    const popup = document.getElementById("cartPopup");
+    if (popup) popup.setAttribute("hidden", "");
+    clearTimeout(cartPopupTimer);
+  }
+
+  function showCartPopup(garment, size) {
+    const popup = document.getElementById("cartPopup");
+    if (!popup) {
+      showToast(`Added ${garment.name}${size ? " (" + size + ")" : ""}`);
+      return;
+    }
+
+    let totalQty = 0;
+    let totalAmount = 0;
+    capsuleState.forEach(({ garment: item, qty }) => {
+      totalQty += qty * (item.parts?.length || 1);
+      totalAmount += item.price * qty;
+    });
+
+    const img = document.getElementById("cartPopupImg");
+    const nameEl = document.getElementById("cartPopupName");
+    const metaEl = document.getElementById("cartPopupMeta");
+    const summaryEl = document.getElementById("cartPopupSummary");
+
+    if (img) {
+      img.src = garment.image;
+      img.alt = garment.name;
+    }
+    if (nameEl) nameEl.textContent = garment.name;
+    if (metaEl) metaEl.textContent = `${size ? "Size " + size : "Size not selected"} · ${formatPrice(garment.price)}`;
+    if (summaryEl) {
+      summaryEl.textContent = `${totalQty} ${totalQty === 1 ? "piece" : "pieces"} in bag · ${formatPrice(totalAmount)}`;
+    }
+
+    // Re-trigger entry animation cleanly without touching scroll
+    popup.setAttribute("hidden", "");
+    void popup.offsetWidth;
+    popup.removeAttribute("hidden");
+
+    clearTimeout(cartPopupTimer);
+    cartPopupTimer = setTimeout(hideCartPopup, 4000);
+  }
+
   function renderWishlist() {
     const saved = DATA.signatureGarments.filter((g) => wishlistState.has(g.id));
     const count = saved.length;
     const headerCount = document.getElementById("headerWishlistCount");
     const mobileCount = document.getElementById("mobileWishlistCount");
+    const drawerCount = document.getElementById("drawerWishlistCount");
     const list = document.getElementById("wishlistSheetList");
     const label = document.getElementById("wishlistSheetCount");
-    [headerCount, mobileCount].forEach((el) => {
+    [headerCount, mobileCount, drawerCount].forEach((el) => {
       if (!el) return;
       el.textContent = String(count);
       el.toggleAttribute("hidden", count === 0);
     });
     if (!list || !label) return;
     label.textContent = count ? `${count} ${count === 1 ? "piece" : "pieces"} saved` : "Nothing saved yet";
-    list.innerHTML = count ? "" : '<div class="sheet-bag-empty">Save pieces as you explore them. They will stay separate from your fitting bag.</div>';
+    list.innerHTML = count ? "" : '<div class="sheet-bag-empty">Save pieces as you browse the catalogue. They stay separate from your bag.</div>';
     saved.forEach((g) => {
       const item = document.createElement("div");
       item.className = "sheet-bag-item";
-      item.innerHTML = `<img src="${g.image}" alt="${g.name}" /><div><strong>${g.name}</strong><span>${g.color} · ${formatPrice(g.price)}</span></div><button type="button" class="picker-wishlist-btn" aria-label="Remove ${g.name} from wishlist"><i class="ph ph-heart-break" aria-hidden="true"></i></button>`;
+      item.innerHTML = `
+        <img src="${g.image}" alt="${g.name}" />
+        <div>
+          <strong>${g.name}</strong>
+          <span>${g.weight} · ${formatPrice(g.price)}</span>
+        </div>
+        <button type="button" class="icon-circle-btn" aria-label="Remove ${g.name} from wishlist">
+          <i class="ph ph-x" aria-hidden="true"></i>
+        </button>
+      `;
       item.querySelector("button").addEventListener("click", () => {
         wishlistState.delete(g.id);
         renderWishlist();
+        syncWishlistUI();
       });
-      item.querySelector("img").addEventListener("click", () => openProductSheet(g));
+      const thumbnail = item.querySelector("img");
+      thumbnail.tabIndex = 0;
+      thumbnail.setAttribute("role", "button");
+      thumbnail.setAttribute("aria-label", "View " + g.name);
+      thumbnail.addEventListener("keydown", e => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openProductSheet(g); }
+      });
+      thumbnail.addEventListener("click", () => openProductSheet(g));
       list.appendChild(item);
     });
   }
+
+  let syncWishlistUI = () => {};
 
   function toggleWishlist(garment) {
     if (wishlistState.has(garment.id)) {
@@ -67,34 +135,56 @@
       showToast(`${garment.name} saved for later`);
     }
     renderWishlist();
+    syncWishlistUI();
   }
 
   /* ========================================================================
      0. MOBILE DRAWER & LIVE OPENING HOURS
      ======================================================================== */
-  function initHeader() {
-    const pill = document.getElementById("hoursPill");
-    const text = document.getElementById("hoursText");
-    const now = new Date();
-    const dayInfo = DATA.hours[now.getDay()];
+  function studioNow() {
+    const fields = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    }).formatToParts(new Date());
+    const f = Object.fromEntries(fields.map(({type, value}) => [type, value]));
+    return new Date(Date.UTC(+f.year, f.month - 1, +f.day, +f.hour, +f.minute));
+  }
 
-    if (!dayInfo) {
-      pill.classList.add("is-closed");
-      text.textContent = "Closed today · Opens Tue 10:30";
-    } else {
-      const [oh, om] = dayInfo.open.split(":").map(Number);
-      const [ch, cm] = dayInfo.close.split(":").map(Number);
-      const mins = now.getHours() * 60 + now.getMinutes();
-      const openMins = oh * 60 + om;
-      const closeMins = ch * 60 + cm;
-      if (mins >= openMins && mins < closeMins) {
-        text.textContent = `Open now · until ${dayInfo.close}`;
+  function clearPreview() {
+    document.getElementById("ticketStamp").hidden = true;
+    document.getElementById("formSuccess").hidden = true;
+    document.getElementById("formError").hidden = true;
+  }
+
+  function initHeader() {
+    const hoursDetail = document.getElementById("heroHoursDetail");
+    function showHours() {
+      if (!hoursDetail) return;
+      const now = studioNow();
+      const dayInfo = DATA.hours[now.getUTCDay()];
+      let isOpenNow = false;
+      if (!dayInfo) {
+        hoursDetail.textContent = "Closed Mondays · Opens Tue 10:30";
       } else {
-        pill.classList.add("is-closed");
-        text.textContent = mins < openMins ? `Opens today at ${dayInfo.open}` : `Closed · ${dayInfo.label}`;
+        const [oh, om] = dayInfo.open.split(":").map(Number);
+        const [ch, cm] = dayInfo.close.split(":").map(Number);
+        const mins = now.getUTCHours() * 60 + now.getUTCMinutes();
+        const openMins = oh * 60 + om;
+        const closeMins = ch * 60 + cm;
+        if (mins >= openMins && mins < closeMins) {
+          isOpenNow = true;
+          hoursDetail.textContent = `Open until ${dayInfo.close}`;
+        } else if (mins < openMins) {
+          hoursDetail.textContent = `Opens today at ${dayInfo.open}`;
+        } else {
+          hoursDetail.textContent = `Closed · ${dayInfo.label}`;
+        }
       }
+      hoursDetail.classList.toggle("is-open", isOpenNow);
     }
 
+    showHours();
+    setInterval(showHours, 30000);
     const menuBtn = document.getElementById("mobileMenuBtn");
     const drawer = document.getElementById("mobileDrawer");
     menuBtn.addEventListener("click", () => {
@@ -107,11 +197,8 @@
         menuBtn.setAttribute("aria-expanded", "true");
       }
     });
-    drawer.querySelectorAll("a").forEach((a) => {
-      a.addEventListener("click", () => {
-        drawer.setAttribute("hidden", "");
-        menuBtn.setAttribute("aria-expanded", "false");
-      });
+    drawer.querySelectorAll("a, button").forEach((item) => {
+      item.addEventListener("click", closeMenu);
     });
 
     // Mobile Quick Search Bar
@@ -121,8 +208,30 @@
     const searchClose = document.getElementById("mobileSearchClose");
     const catalogSearch = document.getElementById("catalogSearchInput");
 
+    function closeMenu() {
+      drawer.hidden = true;
+      menuBtn.setAttribute("aria-expanded", "false");
+      searchBar.hidden = true;
+    }
+    menuBtn.addEventListener("click", () => { searchBar.hidden = true; });
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape" && (!drawer.hidden || !searchBar.hidden)) {
+        const target = !drawer.hidden ? menuBtn : searchBtn;
+        closeMenu();
+        target.focus();
+      }
+    });
+    document.addEventListener("click", e => {
+      if (!e.target.closest("#mobileMenuBtn, #mobileSearchBtn, #mobileDrawer, #mobileSearchBar")) closeMenu();
+    });
+    window.addEventListener("resize", () => {
+      if (!drawerLayout.matches) closeMenu();
+      else if (!mobileLayout.matches) searchBar.hidden = true;
+    });
     if (searchBtn && searchBar && searchInput) {
       searchBtn.addEventListener("click", () => {
+        drawer.hidden = true;
+        menuBtn.setAttribute("aria-expanded", "false");
         const isHidden = searchBar.hasAttribute("hidden");
         if (isHidden) {
           searchBar.removeAttribute("hidden");
@@ -143,289 +252,56 @@
       searchInput.addEventListener("keydown", (e) => {
         if (e.key === "Enter") {
           searchBar.setAttribute("hidden", "");
-          document.getElementById("capsule")?.scrollIntoView({ behavior: "smooth" });
+          document.getElementById("catalogue")?.scrollIntoView({ behavior: "smooth" });
         }
       });
     }
   }
 
   /* ========================================================================
-     1. HERO ROTATING GARMENT TURNTABLE
+     1. HERO SCROLL PUSH-IN (Name + Cutout Locked Together)
      ======================================================================== */
-  function initTurntable() {
-    const garments = DATA.signatureGarments;
-    const count = garments.length;
-    const stepDeg = 360 / count;
+  function initHero() {
+    const hero = document.getElementById("hero");
+    const camera = document.getElementById("heroCamera");
+    if (!hero || !camera) return;
 
-    const ring = document.getElementById("turntableRing");
-    const disc = document.getElementById("linenDisc");
-    const titleEl = document.getElementById("heroTitle");
-    const descEl = document.getElementById("heroDesc");
-    const priceEl = document.getElementById("heroPrice");
-    const colorEl = document.getElementById("heroColor");
-    const catEl = document.getElementById("heroCategory");
-    const weightEl = document.getElementById("heroWeight");
-    const indexEl = document.getElementById("turntableIndex");
+    let rafId = null;
 
-    let currentIdx = 0;
-    let currentRot = 0;
-    let ringRadius = 215;
-
-    const plates = garments.map((g, i) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "garment-plate";
-      btn.setAttribute("aria-label", `Select ${g.name}`);
-      btn.innerHTML = `<img src="${g.image}" alt="${g.name}" />`;
-      btn.addEventListener("click", () => goTo(i));
-      ring.appendChild(btn);
-      return btn;
-    });
-
-    function layoutPlates() {
-      const discW = disc.clientWidth || 560;
-      ringRadius = discW * 0.36;
-      const plateSize = Math.round(discW * 0.24);
-      plates.forEach((btn, i) => {
-        btn.style.width = `${plateSize}px`;
-        btn.style.height = `${plateSize}px`;
-        btn.style.margin = `${-plateSize / 2}px 0 0 ${-plateSize / 2}px`;
-        btn.dataset.baseAngle = String(i * stepDeg);
-      });
-      applyRotation(currentRot);
-    }
-
-    function applyRotation(deg) {
-      ring.style.transform = `rotate(${deg}deg)`;
-      plates.forEach((btn, i) => {
-        // Place at angle i*stepDeg (with 0 at bottom/front = +90deg in standard polar, or left-facing = 180deg)
-        const angleRad = ((i * stepDeg + 180) * Math.PI) / 180;
-        const x = Math.cos(angleRad) * ringRadius;
-        const y = Math.sin(angleRad) * ringRadius;
-        btn.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${-deg}deg)`;
-        btn.classList.toggle("is-active", i === currentIdx);
-      });
-    }
-
-    function updateInfo(g) {
-      catEl.textContent = g.category;
-      weightEl.textContent = g.weight;
-      titleEl.textContent = g.name;
-      descEl.textContent = g.description;
-      priceEl.textContent = formatPrice(g.price);
-      colorEl.textContent = g.color;
-      indexEl.textContent = `${String(currentIdx + 1).padStart(2, "0")} / ${String(count).padStart(2, "0")}`;
-      renderHeroSizes(g);
-      syncMobileHeroUI(currentIdx);
-    }
-
-    // Mobile Hero Swipe Showcase + Size Pills
-    const heroSizeRow = document.getElementById("heroSizeRow");
-    const mobileCarousel = document.getElementById("mobileHeroCarousel");
-    const mobileDots = document.getElementById("mobileHeroDots");
-    const mobileThumbs = document.getElementById("mobileHeroThumbs");
-    let selectedHeroSize = garments[0].sizes[1] || garments[0].sizes[0];
-    let mobileDotEls = [];
-    let mobileThumbEls = [];
-
-    function renderHeroSizes(g) {
-      if (!heroSizeRow) return;
-      heroSizeRow.hidden = g.sizes.length <= 1;
-      if (!g.sizes.includes(selectedHeroSize)) {
-        selectedHeroSize = g.sizes[1] || g.sizes[0];
+    function updatePushIn() {
+      rafId = null;
+      prefersReducedMotion = reducedMotionQuery.matches;
+      if (prefersReducedMotion || mobileLayout.matches) {
+        camera.style.transform = "none";
+        return;
       }
-      heroSizeRow.innerHTML = "";
-      g.sizes.forEach((sz) => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = `hero-size-pill ${sz === selectedHeroSize ? "is-selected" : ""}`;
-        btn.textContent = sz;
-        btn.addEventListener("click", () => {
-          selectedHeroSize = sz;
-          heroSizeRow.querySelectorAll(".hero-size-pill").forEach((b) => b.classList.toggle("is-selected", b === btn));
-        });
-        heroSizeRow.appendChild(btn);
-      });
+      const heroH = Math.max(1, hero.offsetHeight);
+      const progress = clamp(window.scrollY / heroH, 0, 1);
+      const scale = 1 + progress * 0.12;
+      camera.style.transform = `scale(${scale.toFixed(4)})`;
     }
 
-    function syncMobileHeroUI(idx) {
-      mobileDotEls.forEach((d, i) => d.classList.toggle("is-active", i === idx));
-      mobileThumbEls.forEach((t, i) => {
-        t.classList.toggle("is-active", i === idx);
-        if (i === idx && mobileThumbs) {
-          t.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
-        }
-      });
+    function onScroll() {
+      if (rafId !== null) return;
+      rafId = requestAnimationFrame(updatePushIn);
     }
 
-    if (mobileCarousel && mobileDots && mobileThumbs) {
-      garments.forEach((g, i) => {
-        const slide = document.createElement("div");
-        slide.className = "mobile-hero-slide";
-        slide.innerHTML = `
-          <span class="mobile-hero-badge">${g.weight}</span>
-          <img src="${g.image}" alt="${g.name}" />
-          <span class="mobile-hero-counter">${String(i + 1).padStart(2, "0")} / ${String(count).padStart(2, "0")}</span>
-        `;
-        mobileCarousel.appendChild(slide);
-
-        const dot = document.createElement("button");
-        dot.type = "button";
-        dot.className = `mobile-hero-dot ${i === 0 ? "is-active" : ""}`;
-        dot.setAttribute("aria-label", `View ${g.name}`);
-        dot.addEventListener("click", () => {
-          mobileCarousel.scrollTo({ left: i * mobileCarousel.clientWidth, behavior: "smooth" });
-          goTo(i);
-        });
-        mobileDots.appendChild(dot);
-        mobileDotEls.push(dot);
-
-        const thumb = document.createElement("button");
-        thumb.type = "button";
-        thumb.className = `mobile-hero-thumb ${i === 0 ? "is-active" : ""}`;
-        thumb.setAttribute("aria-label", `Select ${g.name}`);
-        thumb.innerHTML = `<img src="${g.image}" alt="${g.name}" loading="lazy" />`;
-        thumb.addEventListener("click", () => {
-          mobileCarousel.scrollTo({ left: i * mobileCarousel.clientWidth, behavior: "smooth" });
-          goTo(i);
-        });
-        mobileThumbs.appendChild(thumb);
-        mobileThumbEls.push(thumb);
-      });
-
-      let scrollSyncTimer = null;
-      mobileCarousel.addEventListener("scroll", () => {
-        clearTimeout(scrollSyncTimer);
-        scrollSyncTimer = setTimeout(() => {
-          const w = mobileCarousel.clientWidth || 1;
-          const idx = clamp(Math.round(mobileCarousel.scrollLeft / w), 0, count - 1);
-          if (idx !== currentIdx) {
-            goTo(idx);
-          }
-        }, 60);
-      }, { passive: true });
-    }
-
-    function goTo(idx) {
-      const wrapped = ((idx % count) + count) % count;
-      // Find shortest angular delta
-      let delta = wrapped - currentIdx;
-      if (delta > count / 2) delta -= count;
-      if (delta < -count / 2) delta += count;
-      currentIdx = wrapped;
-      currentRot -= delta * stepDeg;
-      applyRotation(currentRot);
-      updateInfo(garments[currentIdx]);
-    }
-
-    document.getElementById("turntablePrev").addEventListener("click", () => goTo(currentIdx - 1));
-    document.getElementById("turntableNext").addEventListener("click", () => goTo(currentIdx + 1));
-
-    // Pointer drag rotation
-    let dragging = false;
-    let startPointerAngle = 0;
-    let startRot = 0;
-
-    function getPointerAngle(e) {
-      const rect = disc.getBoundingClientRect();
-      const cx = rect.left + rect.width / 2;
-      const cy = rect.top + rect.height / 2;
-      return (Math.atan2(e.clientY - cy, e.clientX - cx) * 180) / Math.PI;
-    }
-
-    disc.addEventListener("pointerdown", (e) => {
-      if (e.target.closest(".garment-plate")) return;
-      dragging = true;
-      ring.classList.add("is-dragging");
-      startPointerAngle = getPointerAngle(e);
-      startRot = currentRot;
-      disc.setPointerCapture(e.pointerId);
-    });
-
-    disc.addEventListener("pointermove", (e) => {
-      if (!dragging) return;
-      const angle = getPointerAngle(e);
-      currentRot = startRot + (angle - startPointerAngle);
-      applyRotation(currentRot);
-    });
-
-    function endDrag() {
-      if (!dragging) return;
-      dragging = false;
-      ring.classList.remove("is-dragging");
-      const snappedSteps = Math.round(-currentRot / stepDeg);
-      currentRot = -snappedSteps * stepDeg;
-      currentIdx = ((snappedSteps % count) + count) % count;
-      applyRotation(currentRot);
-      updateInfo(garments[currentIdx]);
-    }
-
-    disc.addEventListener("pointerup", endDrag);
-    disc.addEventListener("pointercancel", endDrag);
-
-    // Inspect Modal with orbiting hardware/fabric details
-    const overlay = document.getElementById("inspectOverlay");
-    const inspectImg = document.getElementById("inspectImage");
-    const inspectTitle = document.getElementById("inspectTitle");
-    const inspectMeta = document.getElementById("inspectMeta");
-    const inspectOrbit = document.getElementById("inspectOrbit");
-
-    document.getElementById("inspectGarmentBtn").addEventListener("click", () => {
-      const g = garments[currentIdx];
-      inspectImg.src = g.image;
-      inspectImg.alt = g.name;
-      inspectTitle.textContent = g.name;
-      inspectMeta.textContent = `${g.weight} · ${formatPrice(g.price)}`;
-      inspectOrbit.innerHTML = "";
-      const positions = [
-        { left: "12%", top: "18%" },
-        { left: "88%", top: "22%" },
-        { left: "10%", top: "80%" },
-        { left: "88%", top: "78%" },
-      ];
-      g.details.forEach((detail, i) => {
-        const chip = document.createElement("span");
-        chip.className = "orbit-chip";
-        chip.textContent = detail;
-        chip.style.left = positions[i % positions.length].left;
-        chip.style.top = positions[i % positions.length].top;
-        chip.style.transform = "translate(-50%, -50%)";
-        chip.style.animationDelay = `${i * 70}ms`;
-        inspectOrbit.appendChild(chip);
-      });
-      overlay.removeAttribute("hidden");
-    });
-
-    document.getElementById("inspectClose").addEventListener("click", () => overlay.setAttribute("hidden", ""));
-    overlay.addEventListener("click", (e) => {
-      if (e.target === overlay) overlay.setAttribute("hidden", "");
-    });
-
-    document.getElementById("heroAddBtn").addEventListener("click", () => {
-      const g = garments[currentIdx];
-      const chosenSize = (window.innerWidth <= 768 && selectedHeroSize) ? selectedHeroSize : (g.sizes[1] || g.sizes[0]);
-      addToCapsule(g, chosenSize);
-      showToast(`Added ${g.name} (${chosenSize})`);
-      if (window.innerWidth > 768) {
-        document.getElementById("capsule").scrollIntoView({ behavior: "smooth" });
-      }
-    });
-
-    layoutPlates();
-    updateInfo(garments[0]);
-    window.addEventListener("resize", layoutPlates);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", updatePushIn);
+    reducedMotionQuery.addEventListener("change", updatePushIn);
+    updatePushIn();
   }
 
   /* ========================================================================
-     2. BUILD YOUR CAPSULE
+     2. PRODUCT CATALOGUE & BAG STATE
      ======================================================================== */
-  function addToCapsule(garment, size) {
+  function addToCapsule(garment, size, quantity = 1) {
     const key = `${garment.id}::${size}`;
     const existing = capsuleState.get(key);
     if (existing) {
-      existing.qty += 1;
+      existing.qty += quantity;
     } else {
-      capsuleState.set(key, { garment, size, qty: 1 });
+      capsuleState.set(key, { garment, size, qty: quantity });
     }
     renderCapsule();
   }
@@ -439,61 +315,36 @@
   }
 
   function renderCapsule() {
-    const boardEmpty = document.getElementById("boardEmpty");
-    const boardItems = document.getElementById("boardItems");
-    const ticketLines = document.getElementById("ticketLines");
-    const ticketTotal = document.getElementById("ticketTotal");
-    const ticketCount = document.getElementById("ticketItemCount");
     const headerBagCount = document.getElementById("headerBagCount");
     const mobileBarCount = document.getElementById("mobileBarCount");
     const mobileBarTotal = document.getElementById("mobileBarTotal");
     const preorderText = document.getElementById("ticketPreorderText");
 
-    boardItems.innerHTML = "";
-    ticketLines.innerHTML = "";
-
     let totalQty = 0;
     let totalAmount = 0;
-    const summaryNames = [];
 
-    capsuleState.forEach(({ garment, size, qty }, key) => {
-      totalQty += qty;
+    capsuleState.forEach(({ garment, qty }) => {
+      totalQty += qty * (garment.parts?.length || 1);
       totalAmount += garment.price * qty;
-      summaryNames.push(`${qty}× ${garment.name} (${size})`);
-
-      const piece = document.createElement("button");
-      piece.type = "button";
-      piece.className = "board-piece";
-      piece.title = `Remove one ${garment.name} (${size})`;
-      piece.innerHTML = `
-        <img src="${garment.image}" alt="${garment.name}" />
-        ${qty > 1 ? `<span class="board-qty-badge">×${qty}</span>` : ""}
-      `;
-      piece.addEventListener("click", () => removeOneFromCapsule(key));
-      boardItems.appendChild(piece);
-
-      const li = document.createElement("li");
-      li.className = "ticket-line";
-      li.innerHTML = `
-        <span>${qty}× ${garment.name} (${size})</span>
-        <strong>${formatPrice(garment.price * qty)}</strong>
-      `;
-      ticketLines.appendChild(li);
     });
 
-    boardEmpty.style.display = totalQty > 0 ? "none" : "flex";
-    ticketCount.textContent = `${totalQty} ${totalQty === 1 ? "piece" : "pieces"}`;
-    ticketTotal.textContent = formatPrice(totalAmount);
-    headerBagCount.textContent = String(totalQty);
-    if (mobileBarCount) mobileBarCount.textContent = String(totalQty);
+    [headerBagCount, mobileBarCount].forEach((el) => {
+      if (!el) return;
+      el.textContent = String(totalQty);
+      el.toggleAttribute("hidden", totalQty === 0);
+    });
     if (mobileBarTotal) mobileBarTotal.textContent = formatPrice(totalAmount);
 
-    if (totalQty > 0) {
-      preorderText.textContent = `${totalQty} pcs · ${formatPrice(totalAmount)}`;
-    } else {
-      preorderText.textContent = "None selected yet";
+    if (preorderText) {
+      preorderText.textContent = totalQty > 0 ? `${totalQty} pcs · ${formatPrice(totalAmount)}` : "None selected yet";
     }
 
+    if (totalQty && preorderText) {
+      const selections = Array.from(capsuleState.values(), ({garment, size, qty}) =>
+        garment.name + " (" + (size || "Size not selected") + ") × " + qty);
+      preorderText.textContent = selections.join(", ") + " · " + formatPrice(totalAmount);
+    }
+    clearPreview();
     renderBagSheet(totalQty);
   }
 
@@ -502,11 +353,11 @@
     const countEl = document.getElementById("bagSheetCount");
     if (!list || !countEl) return;
 
-    countEl.textContent = `${totalQty} ${totalQty === 1 ? "piece" : "pieces"} selected`;
+    countEl.textContent = `${totalQty} ${totalQty === 1 ? "piece" : "pieces"} in bag`;
     list.innerHTML = "";
 
     if (capsuleState.size === 0) {
-      list.innerHTML = `<div class="sheet-bag-empty">Your outfit bag is empty. Tap + on any garment to add it for your fitting.</div>`;
+      list.innerHTML = `<div class="sheet-bag-empty">Your bag is empty. Add pieces from the catalogue for the fitting demo.</div>`;
       return;
     }
 
@@ -517,7 +368,7 @@
         <img src="${garment.image}" alt="${garment.name}" />
         <div>
           <strong>${garment.name}</strong>
-          <span>Size ${size} · ${formatPrice(garment.price * qty)}</span>
+          <span>${garment.parts ? garment.parts.map((part,i) => part.name + " (" + size.split(" / ")[i] + ")").join("<br>") : size ? "Size " + size : "Size not selected"} · ${formatPrice(garment.price * qty)}</span>
         </div>
         <div class="sheet-bag-stepper">
           <button type="button" class="bag-dec" aria-label="Decrease ${garment.name}">
@@ -529,24 +380,61 @@
           </button>
         </div>
       `;
+      if (!size) {
+        const edit = document.createElement("button");
+        edit.type = "button";
+        edit.className = "bag-size-edit";
+        edit.textContent = "Select size";
+        edit.setAttribute("aria-label", "Select size for " + garment.name);
+        edit.onclick = () => openProductSheet(garment);
+        item.querySelector("span").after(edit);
+      }
       item.querySelector(".bag-dec").addEventListener("click", () => removeOneFromCapsule(key));
       item.querySelector(".bag-inc").addEventListener("click", () => addToCapsule(garment, size));
       list.appendChild(item);
     });
   }
 
+  let selectedFilters = new Set();
+  function matchingSize(g) {
+    const matches = g.sizes.filter(size => selectedFilters.has(size));
+    return g.sizes.length === 1 ? g.sizes[0] : (matches.length === 1 ? matches[0] : "");
+  }
   let activeSheetGarment = null;
   let activeSheetSize = "";
+
+  function syncQuickViewWishlist() {
+    const btn = document.getElementById("sheetWishlistBtn");
+    const label = document.getElementById("sheetWishlistLabel");
+    if (!btn || !label || !activeSheetGarment) return;
+    const saved = wishlistState.has(activeSheetGarment.id);
+    btn.classList.toggle("is-saved", saved);
+    label.textContent = saved ? "Saved" : "Save";
+  }
 
   function openProductSheet(g) {
     const backdrop = document.getElementById("productSheetBackdrop");
     if (!backdrop) return;
     activeSheetGarment = g;
+    const bag = document.getElementById("bagSheetBackdrop");
+    backdrop.dataset.fromBag = String(!bag.hidden);
+    bag.hidden = true;
+    document.querySelector("#sheetAddToBagBtn span").textContent =
+      capsuleState.has(g.id + "::") ? "Update size" : "Add to cart";
+    hideCartPopup();
+    const wishlist = document.getElementById("wishlistSheetBackdrop");
+    backdrop.dataset.fromWishlist = String(!wishlist.hidden);
+    wishlist.hidden = true;
+    document.getElementById("sheetWishlistBtn").hidden = !!g.parts;
+    document.getElementById("sheetProductDetails").hidden = !!g.parts;
+    document.querySelector(".sheet-product-footer").classList.toggle("set-footer", !!g.parts);
     activeSheetSize = "";
 
     document.getElementById("sheetProductImg").src = g.image;
     document.getElementById("sheetProductImg").alt = g.name;
     document.getElementById("sheetProductCat").textContent = g.category;
+    const stockEl = document.getElementById("sheetProductStock");
+    if (stockEl) stockEl.textContent = g.stock || "In Stock";
     document.getElementById("sheetProductTitle").textContent = g.name;
     document.getElementById("sheetProductMeta").textContent = `${g.weight} · ${g.color}`;
     document.getElementById("sheetProductPrice").textContent = formatPrice(g.price);
@@ -558,41 +446,108 @@
     const sizesWrap = document.getElementById("sheetSizeChips");
     const sizeSection = document.getElementById("sheetSizeSection");
     sizesWrap.innerHTML = "";
-    sizeSection.hidden = g.sizes.length <= 1;
-    g.sizes.forEach((sz) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "sheet-size-chip";
-      btn.textContent = sz;
-      btn.addEventListener("click", () => {
-        activeSheetSize = sz;
-        sizesWrap.querySelectorAll(".sheet-size-chip").forEach((b) => b.classList.toggle("is-selected", b === btn));
+    const parts = g.parts || [g];
+    const sizes = parts.map(matchingSize);
+    sizeSection.hidden = !g.parts && g.sizes.length === 1;
+    function updateSelection() {
+      activeSheetSize = sizes.every(Boolean) ? sizes.join(" / ") : "";
+    }
+    parts.forEach((part, i) => {
+      const group = document.createElement("div");
+      group.className = "size-group";
+      if (g.parts) {
+        const label = document.createElement("span");
+        label.className = "group-label";
+        label.textContent = part.name;
+        group.appendChild(label);
+      }
+      part.sizes.forEach(sz => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "sheet-size-chip";
+        btn.textContent = sz;
+        btn.classList.toggle("is-selected", sizes[i] === sz);
+        btn.setAttribute("aria-pressed", String(sizes[i] === sz));
+        btn.addEventListener("click", () => {
+          sizes[i] = sz;
+          group.querySelectorAll("button").forEach(b => {
+            b.classList.toggle("is-selected", b === btn);
+            b.setAttribute("aria-pressed", String(b === btn));
+          });
+          updateSelection();
+        });
+        group.appendChild(btn);
       });
-      sizesWrap.appendChild(btn);
+      sizesWrap.appendChild(group);
     });
+    updateSelection();
+    document.querySelector(".sheet-product-body").scrollTop = 0;
 
+    syncQuickViewWishlist();
     backdrop.removeAttribute("hidden");
+    document.getElementById("productSheetClose").focus({preventScroll:true});
   }
 
   function initBottomSheetsAndNav() {
     const prodBackdrop = document.getElementById("productSheetBackdrop");
     const prodClose = document.getElementById("productSheetClose");
     const prodAdd = document.getElementById("sheetAddToBagBtn");
+    const prodWish = document.getElementById("sheetWishlistBtn");
 
-    prodClose?.addEventListener("click", () => prodBackdrop?.setAttribute("hidden", ""));
+    function closeProduct() {
+      prodBackdrop.hidden = true;
+      if (prodBackdrop.dataset.fromBag === "true") return openBagSheet();
+      if (prodBackdrop.dataset.fromWishlist === "true") {
+        openWishlistSheet();
+        const thumbnail = Array.from(wishlistBackdrop.querySelectorAll("img")).find(img => img.alt === activeSheetGarment.name);
+        (thumbnail || wishlistClose).focus();
+      } else if (activeSheetGarment) {
+        const selector = activeSheetGarment.parts ? ".set-card" : ".product-card";
+        const card = Array.from(document.querySelectorAll(selector)).find(el => el.querySelector("img").alt === activeSheetGarment.name);
+        card?.querySelector(".card-add-btn, .set-bottom button")?.focus({preventScroll:true});
+      }
+    }
+    prodClose?.addEventListener("click", closeProduct);
     prodBackdrop?.addEventListener("click", (e) => {
-      if (e.target === prodBackdrop) prodBackdrop.setAttribute("hidden", "");
+      if (e.target === prodBackdrop) closeProduct();
+    });
+    prodWish?.addEventListener("click", () => {
+      if (!activeSheetGarment) return;
+      toggleWishlist(activeSheetGarment);
+      syncQuickViewWishlist();
     });
     prodAdd?.addEventListener("click", () => {
       if (!activeSheetGarment) return;
       if (!activeSheetSize) {
-        showToast("Choose a size before adding this piece");
-        document.getElementById("sheetSizeChips")?.focus?.();
+        document.querySelector(".size-group:not(:has(.is-selected)) button")?.focus();
+        showToast("Choose a size for each piece");
         return;
       }
-      addToCapsule(activeSheetGarment, activeSheetSize);
-      showToast(`Added ${activeSheetGarment.name} (${activeSheetSize})`);
+      // Assign the chosen size to an existing unsized line without adding another item.
+      const pendingKey = activeSheetGarment.id + "::";
+      const pending = capsuleState.get(pendingKey);
+      if (pending) capsuleState.delete(pendingKey);
+      addToCapsule(activeSheetGarment, activeSheetSize, pending?.qty);
       prodBackdrop?.setAttribute("hidden", "");
+      if (pending) {
+        if (prodBackdrop.dataset.fromBag === "true") openBagSheet();
+        else showToast("Size updated to " + activeSheetSize);
+        return;
+      }
+      showCartPopup(activeSheetGarment, activeSheetSize);
+    });
+
+    const cartPopup = document.getElementById("cartPopup");
+    const cartPopupClose = document.getElementById("cartPopupClose");
+    const cartPopupContinue = document.getElementById("cartPopupContinue");
+    const cartPopupViewBag = document.getElementById("cartPopupViewBag");
+
+    cartPopupClose?.addEventListener("click", hideCartPopup);
+    cartPopupContinue?.addEventListener("click", hideCartPopup);
+    cartPopup?.addEventListener("mouseenter", () => clearTimeout(cartPopupTimer));
+    cartPopup?.addEventListener("mouseleave", () => {
+      clearTimeout(cartPopupTimer);
+      cartPopupTimer = setTimeout(hideCartPopup, 2500);
     });
 
     const bagBackdrop = document.getElementById("bagSheetBackdrop");
@@ -606,12 +561,13 @@
     const wishlistNavBtn = document.getElementById("mobileWishlistNavBtn");
 
     function openBagSheet(e) {
-      if (window.innerWidth <= 768 && bagBackdrop) {
-        e?.preventDefault();
-        bagBackdrop.removeAttribute("hidden");
-      }
+      e?.preventDefault();
+      hideCartPopup();
+      bagBackdrop.hidden = false;
+      bagClose.focus({preventScroll:true});
     }
 
+    cartPopupViewBag?.addEventListener("click", openBagSheet);
     bagNavBtn?.addEventListener("click", openBagSheet);
     headerBagPill?.addEventListener("click", openBagSheet);
     bagClose?.addEventListener("click", () => bagBackdrop?.setAttribute("hidden", ""));
@@ -619,32 +575,53 @@
       if (e.target === bagBackdrop) bagBackdrop.setAttribute("hidden", "");
     });
     bagFittingBtn?.addEventListener("click", () => bagBackdrop?.setAttribute("hidden", ""));
+
     function openWishlistSheet() {
-      if (window.innerWidth <= 768 && wishlistBackdrop) {
+      if (wishlistBackdrop) {
         renderWishlist();
+        hideCartPopup();
         wishlistBackdrop.removeAttribute("hidden");
+        wishlistClose.focus({preventScroll:true});
       }
     }
     wishlistBtn?.addEventListener("click", openWishlistSheet);
+    document.getElementById("drawerWishlistBtn").addEventListener("click", openWishlistSheet);
     wishlistNavBtn?.addEventListener("click", openWishlistSheet);
     wishlistClose?.addEventListener("click", () => wishlistBackdrop?.setAttribute("hidden", ""));
     wishlistBackdrop?.addEventListener("click", (e) => {
       if (e.target === wishlistBackdrop) wishlistBackdrop.setAttribute("hidden", "");
     });
 
-    // Bottom Nav active tab highlight
-    const navItems = document.querySelectorAll(".bottom-nav-item");
-    navItems.forEach((item) => {
-      item.addEventListener("click", () => {
-        if (item.id === "mobileBagNavBtn") return;
-        navItems.forEach((n) => n.classList.remove("is-active"));
-        item.classList.add("is-active");
-      });
+    document.addEventListener("keydown", e => {
+      if (e.key !== "Tab") return;
+      const dialog = document.querySelector(".bottom-sheet-backdrop:not([hidden]), .catalogue-filters.is-open");
+      if (!dialog) return;
+      const stops = Array.from(dialog.querySelectorAll("button:enabled,a[href],input:enabled,[tabindex='0']")).filter(el => el.getClientRects().length);
+      if (!stops.length) return;
+      if (!dialog.contains(document.activeElement) || document.activeElement === (e.shiftKey ? stops[0] : stops.at(-1))) {
+        e.preventDefault();
+        (e.shiftKey ? stops.at(-1) : stops[0]).focus();
+      }
     });
+    // Keep the bottom tabs in sync with scrolling, drawer links and the hero CTA.
+    const tabs = Array.from(document.querySelectorAll("a.bottom-nav-item"), link => ({
+      link, section: document.getElementById(link.dataset.nav)
+    }));
+    const tabObserver = new IntersectionObserver(() => {
+      for (const { link, section } of tabs) {
+        const { top, bottom } = section.getBoundingClientRect();
+        const current = top <= 100 && bottom > 100;
+        link.classList.toggle("is-active", current);
+        if (current) link.setAttribute("aria-current", "location");
+        else link.removeAttribute("aria-current");
+      }
+    }, { rootMargin: "-100px 0px 0px 0px" });
+    tabs.forEach(({ section }) => tabObserver.observe(section));
 
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
-        prodBackdrop?.setAttribute("hidden", "");
+        hideCartPopup();
+        if (!prodBackdrop.hidden) return closeProduct();
         bagBackdrop?.setAttribute("hidden", "");
         wishlistBackdrop?.setAttribute("hidden", "");
       }
@@ -652,98 +629,335 @@
     renderWishlist();
   }
 
-  function initCapsulePicker() {
-    const categories = ["All", ...new Set(DATA.signatureGarments.map((g) => g.category))];
-    const tabsEl = document.getElementById("capsuleTabs");
-    const listEl = document.getElementById("pickerList");
+  function initCatalogue() {
+    const gridEl = document.getElementById("catalogueGrid");
+    const workspace = document.getElementById("catalogueWorkspace");
+    const filtersPanel = document.getElementById("catalogueFilters");
+    const filterBackdrop = document.getElementById("filterDrawerBackdrop");
+    const filterToggleBtn = document.getElementById("filterToggleBtn");
+    const filterCloseBtn = document.getElementById("filterDrawerClose");
+    const filterBadge = document.getElementById("filterActiveBadge");
+    const resultCountEl = document.getElementById("catalogResultCount");
+    const chipsWrap = document.getElementById("activeFilterChips");
+    const resetBtn = document.getElementById("filterResetBtn");
     const searchEl = document.getElementById("catalogSearchInput");
-    let activeCat = "All";
-    let searchQuery = "";
+    const sortEl = document.getElementById("catalogSortSelect");
 
-    function renderTabs() {
-      tabsEl.innerHTML = "";
+    const catListEl = document.getElementById("filterCategoryList");
+    const sizeGridEl = document.getElementById("filterSizeGrid");
+    const priceListEl = document.getElementById("filterPriceList");
+    const stockListEl = document.getElementById("filterStockList");
+
+    if (!gridEl) return;
+
+    const garments = DATA.signatureGarments;
+    const categories = ["All", ...new Set(garments.map((g) => g.category))];
+    const allSizes = ["S", "M", "L", "XL", "30", "32", "34", "36", "One Size"];
+    const priceOptions = [
+      { id: "all", label: "All prices" },
+      { id: "under-1000", label: "Under ₹1,000" },
+      { id: "1000-1999", label: "₹1,000 – ₹1,999" },
+      { id: "2000-plus", label: "₹2,000+" },
+    ];
+    const stockOptions = [
+      { id: "all", label: "All items" },
+      { id: "In Stock", label: "In Stock" },
+      { id: "Low Stock", label: "Low Stock" },
+    ];
+
+    const state = {
+      category: "All",
+      sizes: new Set(),
+      price: "all",
+      stock: "all",
+      sort: "featured",
+      query: "",
+      desktopFiltersOpen: true,
+    };
+
+    selectedFilters = state.sizes;
+
+    function isMobileFilters() {
+      return drawerLayout.matches;
+    }
+
+    function closeMobileFilterDrawer() {
+      filtersPanel?.classList.remove("is-open");
+      filterBackdrop?.setAttribute("hidden", "");
+      if (isMobileFilters() && filterToggleBtn) {
+        filterToggleBtn.setAttribute("aria-expanded", "false");
+      }
+    }
+
+    function syncFilterRailState() {
+      if (!workspace || !filterToggleBtn) return;
+      if (isMobileFilters()) {
+        workspace.classList.remove("filters-collapsed");
+        filterToggleBtn.setAttribute("aria-expanded", String(filtersPanel?.classList.contains("is-open") || false));
+      } else {
+        closeMobileFilterDrawer();
+        workspace.classList.toggle("filters-collapsed", !state.desktopFiltersOpen);
+        filterToggleBtn.setAttribute("aria-expanded", String(state.desktopFiltersOpen));
+      }
+    }
+
+    filterToggleBtn?.addEventListener("click", () => {
+      if (isMobileFilters()) {
+        const willOpen = !filtersPanel?.classList.contains("is-open");
+        filtersPanel?.classList.toggle("is-open", willOpen);
+        filterBackdrop?.toggleAttribute("hidden", !willOpen);
+        filterToggleBtn.setAttribute("aria-expanded", String(willOpen));
+        if (willOpen) filterCloseBtn.focus();
+      } else {
+        state.desktopFiltersOpen = !state.desktopFiltersOpen;
+        syncFilterRailState();
+      }
+    });
+
+    filterCloseBtn?.addEventListener("click", closeMobileFilterDrawer);
+    filterBackdrop?.addEventListener("click", closeMobileFilterDrawer);
+    window.addEventListener("resize", syncFilterRailState);
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeMobileFilterDrawer();
+    });
+
+    function matchesPrice(price, rule) {
+      if (rule === "under-1000") return price < 1000;
+      if (rule === "1000-1999") return price >= 1000 && price <= 1999;
+      if (rule === "2000-plus") return price >= 2000;
+      return true;
+    }
+
+    function getFiltered() {
+      const q = state.query.trim().toLowerCase();
+      const list = garments.filter((g) => {
+        if (state.category !== "All" && g.category !== state.category) return false;
+        if (state.sizes.size > 0 && !g.sizes.some((s) => state.sizes.has(s))) return false;
+        if (!matchesPrice(g.price, state.price)) return false;
+        if (state.stock !== "all" && (g.stock || "In Stock") !== state.stock) return false;
+        if (q) {
+          const hay = `${g.name} ${g.category} ${g.weight} ${g.description}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (state.sort === "price-asc") list.sort((a, b) => a.price - b.price);
+      if (state.sort === "price-desc") list.sort((a, b) => b.price - a.price);
+      if (state.sort === "name-asc") list.sort((a, b) => a.name.localeCompare(b.name));
+      return list;
+    }
+
+    function resetAllFilters() {
+      state.category = "All";
+      state.sizes.clear();
+      state.price = "all";
+      state.stock = "all";
+      state.query = "";
+      if (searchEl) searchEl.value = "";
+      const mobileSearch = document.getElementById("mobileGlobalSearch");
+      if (mobileSearch) mobileSearch.value = "";
+      renderAll();
+    }
+
+    resetBtn?.addEventListener("click", resetAllFilters);
+
+    function renderFilterControls() {
+      catListEl.innerHTML = "";
       categories.forEach((cat) => {
+        const count = cat === "All" ? garments.length : garments.filter((g) => g.category === cat).length;
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.className = `tab-btn ${cat === activeCat ? "is-active" : ""}`;
-        btn.textContent = cat;
-        btn.setAttribute("role", "tab");
-        btn.setAttribute("aria-selected", String(cat === activeCat));
+        btn.className = `filter-option-btn ${state.category === cat ? "is-selected" : ""}`;
+        btn.innerHTML = `<span>${cat}</span><span class="filter-option-count">${count}</span>`;
         btn.addEventListener("click", () => {
-          activeCat = cat;
-          renderTabs();
-          renderList();
+          state.category = cat;
+          renderAll();
         });
-        tabsEl.appendChild(btn);
+        catListEl.appendChild(btn);
+      });
+
+      sizeGridEl.innerHTML = "";
+      allSizes.forEach((sz) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `filter-size-btn ${state.sizes.has(sz) ? "is-selected" : ""}`;
+        btn.textContent = sz;
+        btn.addEventListener("click", () => {
+          if (state.sizes.has(sz)) state.sizes.delete(sz);
+          else state.sizes.add(sz);
+          renderAll();
+        });
+        sizeGridEl.appendChild(btn);
+      });
+
+      priceListEl.innerHTML = "";
+      priceOptions.forEach((opt) => {
+        const count = garments.filter((g) => matchesPrice(g.price, opt.id)).length;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `filter-option-btn ${state.price === opt.id ? "is-selected" : ""}`;
+        btn.innerHTML = `<span>${opt.label}</span><span class="filter-option-count">${count}</span>`;
+        btn.addEventListener("click", () => {
+          state.price = opt.id;
+          renderAll();
+        });
+        priceListEl.appendChild(btn);
+      });
+
+      stockListEl.innerHTML = "";
+      stockOptions.forEach((opt) => {
+        const count = opt.id === "all" ? garments.length : garments.filter((g) => (g.stock || "In Stock") === opt.id).length;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `filter-option-btn ${state.stock === opt.id ? "is-selected" : ""}`;
+        btn.innerHTML = `<span>${opt.label}</span><span class="filter-option-count">${count}</span>`;
+        btn.addEventListener("click", () => {
+          state.stock = opt.id;
+          renderAll();
+        });
+        stockListEl.appendChild(btn);
       });
     }
 
-    function renderList() {
-      listEl.innerHTML = "";
-      const q = searchQuery.trim().toLowerCase();
-      const filtered = DATA.signatureGarments.filter((g) => {
-        const matchCat = activeCat === "All" || g.category === activeCat;
-        const matchQuery = !q ||
-          g.name.toLowerCase().includes(q) ||
-          g.category.toLowerCase().includes(q) ||
-          g.weight.toLowerCase().includes(q) ||
-          g.color.toLowerCase().includes(q);
-        return matchCat && matchQuery;
+    function renderActiveChips() {
+      const chips = [];
+      if (state.category !== "All") chips.push({ label: state.category, clear: () => { state.category = "All"; } });
+      state.sizes.forEach((sz) => chips.push({ label: `Size ${sz}`, clear: () => { state.sizes.delete(sz); } }));
+      if (state.price !== "all") {
+        const pLabel = priceOptions.find((o) => o.id === state.price)?.label || state.price;
+        chips.push({ label: pLabel, clear: () => { state.price = "all"; } });
+      }
+      if (state.stock !== "all") chips.push({ label: state.stock, clear: () => { state.stock = "all"; } });
+      if (state.query.trim()) chips.push({ label: `"${state.query.trim()}"`, clear: () => { state.query = ""; if (searchEl) searchEl.value = ""; } });
+
+      const count = chips.length;
+      if (filterBadge) {
+        filterBadge.textContent = String(count);
+        filterBadge.toggleAttribute("hidden", count === 0);
+      }
+      if (resetBtn) resetBtn.toggleAttribute("hidden", count === 0);
+
+      if (!chipsWrap) return;
+      chipsWrap.innerHTML = "";
+      chipsWrap.toggleAttribute("hidden", count === 0);
+      if (count === 0) return;
+
+      chips.forEach((c) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "active-chip";
+        btn.innerHTML = `<span>${c.label}</span><i class="ph ph-x" aria-hidden="true"></i>`;
+        btn.addEventListener("click", () => {
+          c.clear();
+          renderAll();
+        });
+        chipsWrap.appendChild(btn);
       });
 
+      const clearAll = document.createElement("button");
+      clearAll.type = "button";
+      clearAll.className = "active-chip-clear";
+      clearAll.textContent = "Clear all";
+      clearAll.addEventListener("click", resetAllFilters);
+      chipsWrap.appendChild(clearAll);
+    }
+
+    function renderGrid() {
+      const filtered = getFiltered();
+      if (resultCountEl) {
+        resultCountEl.textContent = `${filtered.length} of ${garments.length} ${garments.length === 1 ? "piece" : "pieces"}`;
+      }
+      gridEl.innerHTML = "";
+
       if (filtered.length === 0) {
-        listEl.innerHTML = `<div class="sheet-bag-empty" style="grid-column: 1 / -1;">No pieces match "${searchQuery}". Try another fabric or category.</div>`;
+        const empty = document.createElement("div");
+        empty.className = "catalogue-empty";
+        empty.innerHTML = `
+          <i class="ph ph-coat-hanger" aria-hidden="true"></i>
+          <strong>No garments match those filters</strong>
+          <p>Try widening the size, price bracket, or search terms to see more pieces.</p>
+          <button type="button" class="btn btn-primary">Reset filters</button>
+        `;
+        empty.querySelector("button").addEventListener("click", resetAllFilters);
+        gridEl.appendChild(empty);
         return;
       }
 
       filtered.forEach((g) => {
-        const row = document.createElement("div");
-        row.className = "picker-row";
-        const sizeOptions = g.sizes.map((s) => `<option value="${s}">${s}</option>`).join("");
-        row.innerHTML = `
-          <div class="picker-row-media">
+        const card = document.createElement("article");
+        card.className = "product-card";
+        const isSaved = wishlistState.has(g.id);
+
+        card.innerHTML = `
+          <div class="product-card-media">
             <img src="${g.image}" alt="${g.name}" loading="lazy" />
+            ${g.stock === "Low Stock" ? `<span class="product-stock-tag">Low Stock</span>` : ""}
+            <button type="button" class="product-wishlist-btn ${isSaved ? "is-saved" : ""}" aria-label="${isSaved ? "Remove" : "Save"} ${g.name}">
+              <i class="ph ${isSaved ? "ph-heart-fill" : "ph-heart"}" aria-hidden="true"></i>
+            </button>
           </div>
-          <div class="picker-row-info">
-            <span class="picker-row-title">${g.name}</span>
-            <span class="picker-row-meta">${g.weight} · ${formatPrice(g.price)}</span>
-          </div>
-          <div class="picker-row-actions">
-            <select class="size-select" aria-label="Size for ${g.name}">${sizeOptions}</select>
-            <div class="picker-card-tools">
-              <button type="button" class="picker-wishlist-btn ${wishlistState.has(g.id) ? "is-saved" : ""}" aria-label="${wishlistState.has(g.id) ? "Remove" : "Save"} ${g.name}">
-                <i class="ph ${wishlistState.has(g.id) ? "ph-heart-fill" : "ph-heart"}" aria-hidden="true"></i>
-              </button>
-              <button type="button" class="icon-circle-btn picker-add-btn" aria-label="Add ${g.name} to capsule">
-                <i class="ph ph-plus" aria-hidden="true"></i>
-              </button>
+          <div class="product-card-body">
+            <span class="product-card-meta">${g.category} · ${g.weight}</span>
+            <div class="product-card-top">
+              <h3 class="product-card-title">${g.name}</h3>
+              <span class="product-card-price">${formatPrice(g.price)}</span>
             </div>
           </div>
+          <div class="product-card-actions">
+            <button type="button" class="card-add-btn">Add to cart</button>
+          </div>
         `;
-        const select = row.querySelector("select");
-        row.querySelector(".picker-add-btn").addEventListener("click", () => {
-          addToCapsule(g, select.value);
-          showToast(`Added ${g.name} (${select.value})`);
+
+        const body = card.querySelector(".product-card-body");
+        body.tabIndex = 0;
+        body.setAttribute("role", "button");
+        body.setAttribute("aria-label", "View " + g.name);
+        body.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openProductSheet(g); }
         });
-        row.querySelector(".picker-wishlist-btn").addEventListener("click", () => {
+        card.querySelector(".card-add-btn").addEventListener("click", (e) => {
+          e.stopPropagation();
+          const chosen = matchingSize(g);
+          addToCapsule(g, chosen);
+          showCartPopup(g, chosen);
+        });
+
+        card.querySelector(".product-wishlist-btn").addEventListener("click", (e) => {
+          e.stopPropagation();
           toggleWishlist(g);
-          renderList();
         });
-        row.querySelector(".picker-row-media").addEventListener("click", () => openProductSheet(g));
-        row.querySelector(".picker-row-info").addEventListener("click", () => openProductSheet(g));
-        listEl.appendChild(row);
+
+        card.querySelector(".product-card-media").addEventListener("click", () => openProductSheet(g));
+        card.querySelector(".product-card-body").addEventListener("click", () => openProductSheet(g));
+        gridEl.appendChild(card);
       });
     }
 
-    if (searchEl) {
-      searchEl.addEventListener("input", () => {
-        searchQuery = searchEl.value;
-        renderList();
-      });
+    function renderAll() {
+      renderFilterControls();
+      renderActiveChips();
+      renderGrid();
     }
 
-    renderTabs();
-    renderList();
+    syncWishlistUI = () => {
+      renderGrid();
+      syncQuickViewWishlist();
+    };
+
+    searchEl?.addEventListener("input", () => {
+      state.query = searchEl.value;
+      document.getElementById("mobileGlobalSearch").value = state.query;
+      renderAll();
+    });
+
+    sortEl?.addEventListener("change", () => {
+      state.sort = sortEl.value;
+      renderGrid();
+    });
+
+    syncFilterRailState();
+    renderAll();
     renderCapsule();
   }
 
@@ -752,7 +966,7 @@
      ======================================================================== */
   function initCapsuleSets() {
     const grid = document.getElementById("setsGrid");
-    DATA.capsuleSets.forEach((set, idx) => {
+    DATA.capsuleSets.forEach((set) => {
       const card = document.createElement("article");
       card.className = "set-card";
       card.innerHTML = `
@@ -773,10 +987,15 @@
           <button type="button" class="btn btn-secondary">Add</button>
         </div>
       `;
-      card.querySelector("button").addEventListener("click", () => {
-        const g = DATA.signatureGarments[idx % DATA.signatureGarments.length];
-        addToCapsule(g, g.sizes[0]);
-        document.getElementById("capsule").scrollIntoView({ behavior: "smooth" });
+      card.querySelector("button").addEventListener("click", (e) => {
+        e.stopPropagation();
+        const parts = set.productIds.map(id => DATA.signatureGarments.find(g => g.id === id));
+        openProductSheet({
+          ...set, parts, name: set.title, category: "Outfit set",
+          weight: parts.length + " pieces", color: set.tag,
+          description: set.items, details: [],
+          stock: parts.some(g => g.stock === "Low Stock") ? "Low Stock" : "In Stock",
+        });
       });
       grid.appendChild(card);
     });
@@ -876,15 +1095,14 @@
     });
 
     let desktopIndex = 0;
-    let desktopStep = 0;
-    let desktopMaxX = 0;
     let desktopMaxIndex = 0;
 
     function updateDesktopReel() {
-      if (window.innerWidth <= 768) return;
-      const targetX = Math.min(desktopIndex * desktopStep, desktopMaxX);
-      track.style.transform = `translate3d(${-targetX}px, 0, 0)`;
-      counter.textContent = `${String(desktopIndex + 1).padStart(2, "0")} / ${String(cards.length).padStart(2, "0")}`;
+      if (mobileLayout.matches) return;
+      track.style.setProperty("--first-card", desktopIndex);
+      const last = desktopIndex + cards.length - desktopMaxIndex;
+      const pad = value => String(value).padStart(2, "0");
+      counter.textContent = `${pad(desktopIndex + 1)}–${pad(last)} / ${pad(cards.length)}`;
       const progress = desktopMaxIndex > 0 ? desktopIndex / desktopMaxIndex : 0;
       progressFill.style.width = `${(progress * 100).toFixed(1)}%`;
       prevBtn.disabled = desktopIndex === 0;
@@ -892,16 +1110,15 @@
     }
 
     function measureDesktopReel() {
-      if (window.innerWidth <= 768) {
-        track.style.transform = "";
-        cards.forEach((card) => { card.style.transform = ""; });
+      if (mobileLayout.matches) {
+        updateMobileReel();
         return;
       }
-      const cardWidth = cards[0]?.getBoundingClientRect().width || 0;
-      const gap = parseFloat(window.getComputedStyle(track).gap) || 0;
-      desktopStep = cardWidth + gap;
-      desktopMaxX = Math.max(0, track.scrollWidth - viewport.clientWidth);
-      desktopMaxIndex = desktopStep > 0 ? Math.ceil(desktopMaxX / desktopStep) : 0;
+      // Desktop translates the track. Clear any native scroll left by mobile swiping.
+      viewport.scrollLeft = 0;
+      const style = getComputedStyle(track);
+      const visible = Number(style.getPropertyValue("--visible-cards"));
+      desktopMaxIndex = Math.max(0, cards.length - visible);
       desktopIndex = clamp(desktopIndex, 0, desktopMaxIndex);
       updateDesktopReel();
     }
@@ -916,7 +1133,8 @@
       updateDesktopReel();
     });
 
-    window.addEventListener("resize", measureDesktopReel);
+    new ResizeObserver(measureDesktopReel).observe(viewport);
+    mobileLayout.addEventListener("change", measureDesktopReel);
 
     // Jelly ribbon state
     const jellyPath = document.getElementById("jellyPath");
@@ -935,10 +1153,7 @@
     });
 
     function tick(time) {
-      if (window.innerWidth <= 768) {
-        track.style.transform = "";
-        cards.forEach((c) => { c.style.transform = ""; });
-      } else if (!prefersReducedMotion) {
+      if (window.innerWidth > 768 && !prefersReducedMotion) {
         const wave = Math.sin(time * 0.0022) * 16 + pointerOffsetY;
         jellyPath.setAttribute("d", `M 0 45 Q 360 ${45 - wave} 720 45 T 1440 45`);
         ribbonOffset = (ribbonOffset - 0.04) % 50;
@@ -947,14 +1162,16 @@
       requestAnimationFrame(tick);
     }
 
-    viewport.addEventListener("scroll", () => {
-      if (window.innerWidth > 768) return;
+    function updateMobileReel() {
+      if (!mobileLayout.matches) return;
       const maxScroll = Math.max(1, viewport.scrollWidth - viewport.clientWidth);
       const p = clamp(viewport.scrollLeft / maxScroll, 0, 1);
       progressFill.style.width = `${(p * 100).toFixed(1)}%`;
-      const idx = clamp(Math.round(p * (cards.length - 1)), 0, cards.length - 1);
+      const step = cards[1].offsetLeft - cards[0].offsetLeft;
+      const idx = p >= 0.999 ? cards.length - 1 : clamp(Math.round(viewport.scrollLeft / step), 0, cards.length - 1);
       counter.textContent = `${String(idx + 1).padStart(2, "0")} / ${String(cards.length).padStart(2, "0")}`;
-    }, { passive: true });
+    }
+    viewport.addEventListener("scroll", updateMobileReel, { passive: true });
 
     measureDesktopReel();
     requestAnimationFrame(tick);
@@ -1003,9 +1220,15 @@
       idx = (idx + 1) % DATA.offers.length;
       render();
     });
-    document.getElementById("copyCodeBtn").addEventListener("click", () => {
+    document.getElementById("copyCodeBtn").addEventListener("click", async () => {
       const code = DATA.offers[idx].code;
-      navigator.clipboard?.writeText(code).catch(() => {});
+      try {
+        await navigator.clipboard.writeText(code);
+      } catch {
+        copyLabel.textContent = "Copy manually: " + code;
+        window.getSelection()?.selectAllChildren(copyLabel);
+        return;
+      }
       copyLabel.textContent = `Copied: ${code}`;
       setTimeout(() => {
         copyLabel.textContent = `Copy code: ${DATA.offers[idx].code}`;
@@ -1095,7 +1318,8 @@
       leaves.push(leaf);
     });
 
-    // Mobile single-page lookbook card (used on <= 640px)
+    const compactBook = matchMedia("(max-width: 768px), (max-height: 599px)");
+    // Use the existing single-page card whenever the spread cannot fit.
     const stage = document.getElementById("bookStage");
     const mobileCard = document.createElement("div");
     mobileCard.className = "mobile-lookbook-card";
@@ -1154,7 +1378,7 @@
       btn.className = `chapter-chip ${idx === 0 ? "is-active" : ""}`;
       btn.textContent = label;
       btn.addEventListener("click", () => {
-        if (window.innerWidth <= 768) {
+        if (compactBook.matches) {
           mobileChapterIdx = idx;
           chipBtns.forEach((b, i) => b.classList.toggle("is-active", i === idx));
           renderMobileLookbook(idx);
@@ -1164,7 +1388,7 @@
         const top = rect.top + window.scrollY;
         const span = Math.max(1, section.offsetHeight - window.innerHeight);
         const targetScroll = top + (idx / leaves.length) * span;
-        window.scrollTo({ top: targetScroll, behavior: "smooth" });
+        window.scrollTo({ top: targetScroll, behavior: prefersReducedMotion ? "instant" : "smooth" });
       });
       chipsWrap.appendChild(btn);
       return btn;
@@ -1202,8 +1426,19 @@
 
     measure();
     window.addEventListener("resize", measure);
+    new ResizeObserver(() => { measure(); queueTick(); }).observe(document.body);
+    compactBook.addEventListener("change", () => {
+      lastRenderedP = -1;
+      if (compactBook.matches) {
+        mobileChapterIdx = clamp(Math.round(p), 0, chipLabels.length - 1);
+        renderMobileLookbook(mobileChapterIdx);
+        chipBtns.forEach((b, i) => b.classList.toggle("is-active", i === mobileChapterIdx));
+      }
+      measure();
+    });
 
     function tick() {
+      if (compactBook.matches) return;
       const y = window.scrollY;
       const inView = y + window.innerHeight >= secTop - 150 && y <= secTop + section.offsetHeight + 150;
       if (inView) {
@@ -1215,15 +1450,9 @@
           const activeChip = clamp(Math.round(p), 0, chipBtns.length - 1);
           chipBtns.forEach((b, i) => b.classList.toggle("is-active", i === activeChip));
 
-          // Center closed cover on desktop
-          const isMobile = window.innerWidth <= 768;
-          if (!isMobile) {
-            const openShift = clamp(p, 0, 1);
-            const offsetPx = Math.round((-0.25 + openShift * 0.25) * book.clientWidth);
-            book.style.transform = `translate3d(${offsetPx}px, 0, 0)`;
-          } else {
-            book.style.transform = "none";
-          }
+          // Center both closed covers as well as the open spread, even after a resize.
+          const shift = clamp(p - leaves.length + 1, 0, 1) - clamp(1 - p, 0, 1);
+          book.style.transform = `translate3d(${shift * 25}%, 0, 0)`;
 
           leaves.forEach((leaf, i) => {
             const raw = clamp((p - i - 0.08) / 0.84, 0, 1);
@@ -1244,36 +1473,17 @@
           });
         }
       }
-      // Mobile native horizontal scroll progress for Textile Reel
-    const reelViewport = section.querySelector(".reel-viewport");
-    if (reelViewport) {
-      reelViewport.addEventListener("scroll", () => {
-        if (window.innerWidth > 768) return;
-        const maxScroll = Math.max(1, reelViewport.scrollWidth - reelViewport.clientWidth);
-        const p = clamp(reelViewport.scrollLeft / maxScroll, 0, 1);
-        progressFill.style.width = `${(p * 100).toFixed(1)}%`;
-        const idx = clamp(Math.round(p * (cards.length - 1)), 0, cards.length - 1);
-        counter.textContent = `${String(idx + 1).padStart(2, "0")} / ${String(cards.length).padStart(2, "0")}`;
-      }, { passive: true });
+      if (inView && Math.abs(p - clamp((y - secTop) / secSpan, 0, 1) * leaves.length) > 0.001) queueTick();
     }
 
-    requestAnimationFrame(tick);
+    let frame;
+    function queueTick() {
+      if (frame) return;
+      frame = requestAnimationFrame(() => { frame = 0; tick(); });
     }
-
-    // Mobile native horizontal scroll progress for Textile Reel
-    const reelViewport = section.querySelector(".reel-viewport");
-    if (reelViewport) {
-      reelViewport.addEventListener("scroll", () => {
-        if (window.innerWidth > 768) return;
-        const maxScroll = Math.max(1, reelViewport.scrollWidth - reelViewport.clientWidth);
-        const p = clamp(reelViewport.scrollLeft / maxScroll, 0, 1);
-        progressFill.style.width = `${(p * 100).toFixed(1)}%`;
-        const idx = clamp(Math.round(p * (cards.length - 1)), 0, cards.length - 1);
-        counter.textContent = `${String(idx + 1).padStart(2, "0")} / ${String(cards.length).padStart(2, "0")}`;
-      }, { passive: true });
-    }
-
-    requestAnimationFrame(tick);
+    window.addEventListener("scroll", queueTick, { passive: true });
+    window.addEventListener("resize", queueTick);
+    queueTick();
   }
 
   /* ========================================================================
@@ -1314,19 +1524,26 @@
 
     handle.addEventListener("keydown", (e) => {
       touched = true;
+      if (["ArrowLeft","ArrowRight"].includes(e.key)) e.preventDefault();
       if (e.key === "ArrowLeft") setPct(pct - 4);
       if (e.key === "ArrowRight") setPct(pct + 4);
     });
 
-    if (!prefersReducedMotion) {
-      function sweep(time) {
-        if (!touched) {
-          setPct(50 + Math.sin(time * 0.0012) * 22);
-          requestAnimationFrame(sweep);
-        }
-      }
-      requestAnimationFrame(sweep);
+    let sweepFrame;
+    function sweep(time) {
+      if (touched) return;
+      setPct(50 + Math.sin(time * 0.0012) * 22);
+      sweepFrame = requestAnimationFrame(sweep);
     }
+    function syncSweep() {
+      cancelAnimationFrame(sweepFrame);
+      if (touched) return;
+      if (mobileLayout.matches || reducedMotionQuery.matches) setPct(50);
+      else sweepFrame = requestAnimationFrame(sweep);
+    }
+    mobileLayout.addEventListener("change", syncSweep);
+    reducedMotionQuery.addEventListener("change", syncSweep);
+    syncSweep();
   }
 
   /* ========================================================================
@@ -1340,12 +1557,13 @@
     const detailTitle = document.getElementById("detailTitle");
     const detailDesc = document.getElementById("detailDesc");
 
-    const items = [...DATA.showroomNights, ...DATA.showroomNights];
+    const items = DATA.showroomNights;
     let activeEl = null;
 
-    items.forEach((n) => {
+    function appendCard(n, index) {
       const card = document.createElement("article");
       card.className = "night-card";
+      if (index >= items.length) card.classList.add("is-loop-copy");
       card.innerHTML = `
         <div class="night-media">
           <img src="${n.image}" alt="${n.title}" loading="lazy" />
@@ -1371,7 +1589,19 @@
       card.addEventListener("mouseenter", openCard);
       card.addEventListener("click", openCard);
       track.appendChild(card);
-    });
+    }
+
+    // Move by one sequence and keep enough following cards to fill wide screens.
+    items.forEach(appendCard);
+    function fitLoop() {
+      if (mobileLayout.matches || !items.length) return;
+      const step = track.firstElementChild.offsetWidth + parseFloat(getComputedStyle(track).columnGap);
+      const required = items.length + Math.ceil(marquee.clientWidth / step) + 1;
+      track.style.setProperty("--loop-distance", `${step * items.length}px`);
+      for (let i = track.childElementCount; i < required; i++) appendCard(items[i % items.length], i);
+    }
+    fitLoop();
+    new ResizeObserver(fitLoop).observe(marquee);
 
     marquee.addEventListener("mouseleave", () => {
       marquee.classList.remove("is-paused");
@@ -1400,51 +1630,83 @@
     let selectedZone = "";
     let guests = 1;
 
-    // Next 7 days
-    const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    const today = new Date();
-
-    for (let i = 0; i < 7; i++) {
-      const d = new Date(today);
-      d.setDate(today.getDate() + i);
-      const isClosed = !DATA.hours[d.getDay()];
-      const label = i === 0 ? "Today" : `${days[d.getDay()]} ${d.getDate()} ${months[d.getMonth()]}`;
-
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "choice-chip";
-      btn.textContent = isClosed ? `${label} (Closed)` : label;
-      btn.disabled = isClosed;
-
-      btn.addEventListener("click", () => {
-        dateChips.querySelectorAll(".choice-chip").forEach((c) => c.classList.remove("is-selected"));
-        btn.classList.add("is-selected");
-        selectedDate = label;
-        ticketDate.textContent = label;
-        stamp.setAttribute("hidden", "");
-        formSuccess.setAttribute("hidden", "");
-      });
-      dateChips.appendChild(btn);
-    }
-
+    // Use studio-local calendar days, even when the visitor is abroad.
     const slots = ["11:00", "12:30", "14:00", "16:00", "17:30"];
-    slots.forEach((slot) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "choice-chip";
-      btn.textContent = slot;
-      btn.addEventListener("click", () => {
-        timeChips.querySelectorAll(".choice-chip").forEach((c) => c.classList.remove("is-selected"));
-        btn.classList.add("is-selected");
-        selectedTime = slot;
-        ticketTime.textContent = slot;
-        stamp.setAttribute("hidden", "");
-        formSuccess.setAttribute("hidden", "");
-      });
-      timeChips.appendChild(btn);
+    const dayFormat = new Intl.DateTimeFormat("en-GB", {
+      weekday: "short", day: "numeric", month: "short", timeZone: "UTC",
     });
-    ticketTime.textContent = "Not selected";
+    function available(day, now) {
+      const hours = DATA.hours[new Date(day).getUTCDay()];
+      if (!hours) return [];
+      return slots.filter(slot => {
+        const [h, m] = slot.split(":").map(Number);
+        return slot >= hours.open && slot < hours.close && day + (h * 60 + m) * 60000 > now.getTime();
+      });
+    }
+    function refreshTimes() {
+      const times = selectedDate ? available(selectedDate, studioNow()) : [];
+      if (!times.includes(selectedTime)) {
+        selectedTime = "";
+        ticketTime.textContent = "Not selected";
+        clearPreview();
+      }
+      timeChips.replaceChildren();
+      for (const slot of slots) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "choice-chip";
+        btn.textContent = slot;
+        btn.disabled = !times.includes(slot);
+        btn.classList.toggle("is-selected", selectedTime === slot);
+        btn.onclick = () => {
+          if (!available(selectedDate, studioNow()).includes(slot)) return refreshTimes();
+          timeChips.querySelectorAll("button").forEach(b => b.classList.toggle("is-selected", b === btn));
+          selectedTime = slot;
+          ticketTime.textContent = slot;
+          clearPreview();
+        };
+        timeChips.appendChild(btn);
+      }
+    }
+    let lastSchedule;
+    function refreshDays() {
+      const now = studioNow();
+      const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+      const key = today + ":" + available(today, now).length;
+      if (lastSchedule === key) return;
+      lastSchedule = key;
+      dateChips.replaceChildren();
+      if (selectedDate && !available(selectedDate,now).length) {
+        selectedDate = "";
+        ticketDate.textContent = "Not selected";
+      }
+      for (let i = 0; i < 7; i++) {
+        const day = today + i * 86400000;
+        const label = i ? dayFormat.format(day) : "Today";
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "choice-chip";
+        btn.disabled = !available(day, now).length;
+        btn.textContent = label + (btn.disabled ? (DATA.hours[new Date(day).getUTCDay()] ? " (Full)" : " (Closed)") : "");
+        btn.classList.toggle("is-selected", selectedDate === day);
+        if (selectedDate === day) ticketDate.textContent = label;
+        btn.onclick = () => {
+          dateChips.querySelectorAll("button").forEach(b => b.classList.toggle("is-selected", b === btn));
+          selectedDate = day;
+          ticketDate.textContent = label;
+          selectedTime = "";
+          refreshTimes();
+        };
+        dateChips.appendChild(btn);
+      }
+      refreshTimes();
+    }
+    refreshDays();
+    setInterval(refreshDays, 30000);
+    document.addEventListener("visibilitychange", refreshDays);
+    document.getElementById("fittingForm").addEventListener("click", e => {
+      if (e.target.closest("button[type=button]")) clearPreview();
+    });
 
     DATA.fittingZones.forEach((z, idx) => {
       const btn = document.createElement("button");
@@ -1484,15 +1746,16 @@
       e.preventDefault();
       const name = document.getElementById("guestName").value.trim();
       const phone = document.getElementById("guestPhone").value.trim();
+      refreshDays();
       if (!name || !phone || !selectedDate || !selectedTime || !selectedZone) {
-        formError.textContent = "Choose a day, time and studio room, then enter your name and phone number to request a fitting.";
+        formError.textContent = "Choose an available day, time and studio room to preview your fitting.";
         formError.removeAttribute("hidden");
         formSuccess.setAttribute("hidden", "");
         return;
       }
       formError.setAttribute("hidden", "");
       stamp.removeAttribute("hidden");
-      formSuccess.textContent = "Your fitting request is confirmed. We’ll keep your selected pieces ready.";
+      formSuccess.textContent = "Demo complete. No appointment was booked and no items were reserved.";
       formSuccess.removeAttribute("hidden");
     });
   }
@@ -1501,8 +1764,8 @@
      BOOT
      ======================================================================== */
   initHeader();
-  initTurntable();
-  initCapsulePicker();
+  initHero();
+  initCatalogue();
   initBottomSheetsAndNav();
   initCapsuleSets();
   initStudioStrips();
