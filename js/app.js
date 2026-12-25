@@ -1834,38 +1834,33 @@
         })
         .filter((item) => item.section);
 
-      const navIO = new IntersectionObserver(
-        () => {
-          let current = sectionLinks[0];
-          for (const item of sectionLinks) {
-            const rect = item.section.getBoundingClientRect();
-            if (rect.top <= 160 && rect.bottom > 160) {
-              current = item;
-              break;
-            }
-          }
-          if (current && current.link !== activeLink) {
-            links.forEach((l) => l.classList.remove("is-active"));
-            current.link.classList.add("is-active");
-            activeLink = current.link;
-            if (!nav.matches(":hover")) moveSlider(activeLink);
-          }
-        },
-        { rootMargin: "-140px 0px -40% 0px" }
-      );
-      sectionLinks.forEach(({ section }) => navIO.observe(section));
+      const updateActiveNav = () => {
+        let current = sectionLinks[0];
+        for (const item of sectionLinks) {
+          const rect = item.section.getBoundingClientRect();
+          if (rect.top <= 240) current = item;
+        }
+        if (current && current.link !== activeLink) {
+          links.forEach((l) => l.classList.remove("is-active"));
+          current.link.classList.add("is-active");
+          activeLink = current.link;
+          if (!nav.matches(":hover")) moveSlider(activeLink);
+        }
+      };
+      window.addEventListener("scroll", updateActiveNav, { passive: true });
+      updateActiveNav();
 
       requestAnimationFrame(() => moveSlider(activeLink));
     }
 
-    // 3. Viewport-triggered staggered reveals (eagerly reveal anything visible or above fold)
+    // 3. Viewport-triggered staggered reveals (eagerly reveal anything visible or approaching fold)
     const revealEls = Array.from(document.querySelectorAll("[data-reveal]"));
     if (revealEls.length) {
       const checkReveals = () => {
         revealEls.forEach((el) => {
           if (el.classList.contains("is-in")) return;
           const r = el.getBoundingClientRect();
-          if (r.top <= window.innerHeight + 60) el.classList.add("is-in");
+          if (r.top <= window.innerHeight + 160) el.classList.add("is-in");
         });
       };
       const revealIO = new IntersectionObserver(
@@ -1877,7 +1872,7 @@
             }
           });
         },
-        { threshold: 0.02, rootMargin: "0px 0px 60px 0px" }
+        { threshold: 0.02, rootMargin: "0px 0px 160px 0px" }
       );
       revealEls.forEach((el) => revealIO.observe(el));
       window.addEventListener("scroll", checkReveals, { passive: true });
