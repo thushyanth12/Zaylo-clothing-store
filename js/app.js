@@ -23,15 +23,26 @@
   let toastTimer = null;
   let cartPopupTimer = null;
 
-  function showToast(msg) {
+  function showToast(msg, options = {}) {
     const toast = document.getElementById("mobileToast");
     if (!toast) return;
-    toast.textContent = msg;
+    toast.replaceChildren();
+    if (options.heart) {
+      const icon = document.createElement("i");
+      icon.className = options.heart === "saved" ? "ph-fill ph-heart toast-heart" : "ph ph-heart";
+      icon.setAttribute("aria-hidden", "true");
+      toast.appendChild(icon);
+    }
+    const text = document.createElement("span");
+    text.textContent = msg;
+    toast.appendChild(text);
+    toast.setAttribute("hidden", "");
+    void toast.offsetWidth;
     toast.removeAttribute("hidden");
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
       toast.setAttribute("hidden", "");
-    }, 2000);
+    }, 2200);
   }
 
   function hideCartPopup() {
@@ -127,15 +138,16 @@
   let syncWishlistUI = () => {};
 
   function toggleWishlist(garment) {
-    if (wishlistState.has(garment.id)) {
+    const wasSaved = wishlistState.has(garment.id);
+    if (wasSaved) {
       wishlistState.delete(garment.id);
-      showToast(`${garment.name} removed from saved pieces`);
+      showToast("Removed from wishlist", { heart: "removed" });
     } else {
       wishlistState.add(garment.id);
-      showToast(`${garment.name} saved for later`);
+      showToast("Added to wishlist", { heart: "saved" });
     }
     renderWishlist();
-    syncWishlistUI();
+    syncWishlistUI(garment.id, !wasSaved);
   }
 
   /* ========================================================================
@@ -409,7 +421,9 @@
     if (!btn || !label || !activeSheetGarment) return;
     const saved = wishlistState.has(activeSheetGarment.id);
     btn.classList.toggle("is-saved", saved);
-    label.textContent = saved ? "Saved" : "Save";
+    const icon = btn.querySelector("i");
+    if (icon) icon.className = saved ? "ph-fill ph-heart" : "ph ph-heart";
+    label.textContent = saved ? "Wishlisted" : "Save";
   }
 
   function openProductSheet(g) {
@@ -893,8 +907,8 @@
           <div class="product-card-media">
             <img src="${g.image}" alt="${g.name}" loading="lazy" />
             ${g.stock === "Low Stock" ? `<span class="product-stock-tag">Low Stock</span>` : ""}
-            <button type="button" class="product-wishlist-btn ${isSaved ? "is-saved" : ""}" aria-label="${isSaved ? "Remove" : "Save"} ${g.name}">
-              <i class="ph ${isSaved ? "ph-heart-fill" : "ph-heart"}" aria-hidden="true"></i>
+            <button type="button" class="product-wishlist-btn ${isSaved ? "is-saved" : ""}" data-garment-id="${g.id}" aria-pressed="${isSaved}" aria-label="${isSaved ? "Remove" : "Save"} ${g.name}">
+              <i class="${isSaved ? "ph-fill ph-heart" : "ph ph-heart"}" aria-hidden="true"></i>
             </button>
           </div>
           <div class="product-card-body">
@@ -940,8 +954,21 @@
       renderGrid();
     }
 
-    syncWishlistUI = () => {
-      renderGrid();
+    syncWishlistUI = (justToggledId, didSave) => {
+      gridEl.querySelectorAll(".product-wishlist-btn[data-garment-id]").forEach((btn) => {
+        const gid = btn.dataset.garmentId;
+        const saved = wishlistState.has(gid);
+        btn.classList.toggle("is-saved", saved);
+        btn.setAttribute("aria-pressed", String(saved));
+        const icon = btn.querySelector("i");
+        if (icon) icon.className = saved ? "ph-fill ph-heart" : "ph ph-heart";
+        if (gid === justToggledId && didSave) {
+          btn.classList.remove("is-popping");
+          void btn.offsetWidth;
+          btn.classList.add("is-popping");
+          setTimeout(() => btn.classList.remove("is-popping"), 450);
+        }
+      });
       syncQuickViewWishlist();
     };
 
@@ -1761,6 +1788,177 @@
   }
 
   /* ========================================================================
+     MOTIONSITES EDITORIAL CHOREOGRAPHY (Font Gate, Nav Pill, Reveals, Manifesto)
+     ======================================================================== */
+  function initMotionAndEditorial() {
+    // 1. Font-ready entrance gate with fail-safe timeout
+    const markFontsReady = () => document.documentElement.classList.add("fonts-ready");
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(markFontsReady);
+    }
+    setTimeout(markFontsReady, 1200);
+
+    // 2. Orvante sliding segmented nav pill
+    const nav = document.getElementById("mainNav");
+    const slider = document.getElementById("navPillSlider");
+    if (nav && slider) {
+      const links = Array.from(nav.querySelectorAll("a"));
+      let activeLink = links.find((a) => a.classList.contains("is-active")) || links[0];
+
+      function moveSlider(target) {
+        if (!target || !target.offsetWidth) return;
+        slider.style.width = `${target.offsetWidth}px`;
+        slider.style.transform = `translateX(${target.offsetLeft}px)`;
+        slider.style.opacity = "1";
+      }
+
+      links.forEach((link) => {
+        link.addEventListener("mouseenter", () => moveSlider(link));
+        link.addEventListener("focus", () => moveSlider(link));
+        link.addEventListener("click", () => {
+          links.forEach((l) => l.classList.remove("is-active"));
+          link.classList.add("is-active");
+          activeLink = link;
+          moveSlider(activeLink);
+        });
+      });
+
+      nav.addEventListener("mouseleave", () => moveSlider(activeLink));
+      window.addEventListener("resize", () => moveSlider(activeLink));
+
+      // Keep active nav link synced with scroll position
+      const sectionLinks = links
+        .map((link) => {
+          const id = link.getAttribute("href")?.slice(1);
+          return { link, section: id ? document.getElementById(id) : null };
+        })
+        .filter((item) => item.section);
+
+      const navIO = new IntersectionObserver(
+        () => {
+          let current = sectionLinks[0];
+          for (const item of sectionLinks) {
+            const rect = item.section.getBoundingClientRect();
+            if (rect.top <= 160 && rect.bottom > 160) {
+              current = item;
+              break;
+            }
+          }
+          if (current && current.link !== activeLink) {
+            links.forEach((l) => l.classList.remove("is-active"));
+            current.link.classList.add("is-active");
+            activeLink = current.link;
+            if (!nav.matches(":hover")) moveSlider(activeLink);
+          }
+        },
+        { rootMargin: "-140px 0px -40% 0px" }
+      );
+      sectionLinks.forEach(({ section }) => navIO.observe(section));
+
+      requestAnimationFrame(() => moveSlider(activeLink));
+    }
+
+    // 3. Viewport-triggered staggered reveals (eagerly reveal anything visible or above fold)
+    const revealEls = Array.from(document.querySelectorAll("[data-reveal]"));
+    if (revealEls.length) {
+      const checkReveals = () => {
+        revealEls.forEach((el) => {
+          if (el.classList.contains("is-in")) return;
+          const r = el.getBoundingClientRect();
+          if (r.top <= window.innerHeight + 60) el.classList.add("is-in");
+        });
+      };
+      const revealIO = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add("is-in");
+              revealIO.unobserve(entry.target);
+            }
+          });
+        },
+        { threshold: 0.02, rootMargin: "0px 0px 60px 0px" }
+      );
+      revealEls.forEach((el) => revealIO.observe(el));
+      window.addEventListener("scroll", checkReveals, { passive: true });
+      requestAnimationFrame(() => setTimeout(checkReveals, 50));
+    }
+
+    // 4. Orvante scroll-linked word-fill manifesto
+    const manifesto = document.getElementById("manifestoStatement");
+    if (manifesto) {
+      const rawText = manifesto.textContent.trim().replace(/\s+/g, " ");
+      const words = rawText.split(" ");
+      manifesto.textContent = "";
+      const spans = words.map((word, idx) => {
+        const span = document.createElement("span");
+        span.className = "m-word";
+        span.textContent = word;
+        manifesto.appendChild(span);
+        if (idx < words.length - 1) manifesto.appendChild(document.createTextNode(" "));
+        return span;
+      });
+
+      let mRaf = null;
+      function updateManifesto() {
+        mRaf = null;
+        if (prefersReducedMotion) {
+          spans.forEach((s) => s.style.setProperty("--wp", "1"));
+          return;
+        }
+        const rect = manifesto.getBoundingClientRect();
+        const vh = window.innerHeight || 900;
+        const progress = clamp((vh * 0.84 - rect.top) / (vh * 0.56 + rect.height * 0.45), 0, 1);
+        const total = spans.length;
+        spans.forEach((s, i) => {
+          const start = (i / total) * 0.88;
+          const p = clamp((progress - start) / 0.14, 0, 1);
+          s.style.setProperty("--wp", p.toFixed(3));
+        });
+      }
+
+      window.addEventListener(
+        "scroll",
+        () => {
+          if (mRaf === null) mRaf = requestAnimationFrame(updateManifesto);
+        },
+        { passive: true }
+      );
+      window.addEventListener("resize", updateManifesto);
+      updateManifesto();
+    }
+
+    // 5. Make hero offer card interactive (opens Monsoon Rain Kit quick-view)
+    const offerCard = document.getElementById("heroOfferCard");
+    const rainKit = DATA.capsuleSets?.[0];
+    if (offerCard && rainKit) {
+      offerCard.setAttribute("role", "button");
+      offerCard.setAttribute("tabindex", "0");
+      const openRainKit = () => {
+        const parts = rainKit.productIds.map((id) => DATA.signatureGarments.find((g) => g.id === id));
+        openProductSheet({
+          ...rainKit,
+          parts,
+          name: rainKit.title,
+          category: "Outfit set",
+          weight: parts.length + " pieces",
+          color: rainKit.tag,
+          description: rainKit.items,
+          details: [],
+          stock: parts.some((g) => g.stock === "Low Stock") ? "Low Stock" : "In Stock",
+        });
+      };
+      offerCard.addEventListener("click", openRainKit);
+      offerCard.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openRainKit();
+        }
+      });
+    }
+  }
+
+  /* ========================================================================
      BOOT
      ======================================================================== */
   initHeader();
@@ -1775,4 +1973,5 @@
   initCompareWipe();
   initShowroom();
   initFittingForm();
+  initMotionAndEditorial();
 })();

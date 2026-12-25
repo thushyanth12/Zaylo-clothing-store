@@ -6,18 +6,20 @@
     <meta name="theme-color" content="#F5EFE6" />
     <link rel="icon" href="data:," />
     <title>Zaylo — Handloom Menswear &amp; Coastal Tailoring</title>
+    <script>document.documentElement.classList.add('js');</script>
     <link rel="stylesheet" href="assets/fonts/store.css" />
-    <link rel="stylesheet" href="styles.css?v=9" />
+    <link rel="stylesheet" href="styles.css?v=10" />
   </head>
 <body>
   <!-- Floating Site Navigation -->
   <header class="site-header" id="siteHeader">
     <a href="#hero" class="brand-mark" aria-label="Zaylo home">
-      <span class="brand-word">ZAYLO</span>
+      <span class="brand-word">ZAYLO<sup>®</sup></span>
     </a>
 
-    <nav class="main-nav" aria-label="Primary">
-      <a href="#hero">Home</a>
+    <nav class="main-nav" id="mainNav" aria-label="Primary">
+      <span class="nav-pill-slider" id="navPillSlider" aria-hidden="true"></span>
+      <a href="#hero" class="is-active">Home</a>
       <a href="#catalogue">Catalogue</a>
       <a href="#workshop">Workshop</a>
       <a href="#lookbook">Lookbook</a>
@@ -93,22 +95,33 @@
             aria-hidden="true"
           />
         </div>
+        <div class="hero-vignette" aria-hidden="true"></div>
       </div>
 
       <div class="hero-foreground">
         <div class="hero-copy-block">
-          <h1 class="hero-title" id="heroTitle">Wear heavy handloom cut to your frame.</h1>
+          <div class="hero-eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Atelier Edition · Fort Kochi</div>
+          <h1 class="hero-title" id="heroTitle">
+            <span class="hero-line">Wear heavy handloom</span>
+            <span class="hero-line"><em>cut to your frame.</em></span>
+          </h1>
           <div class="hero-cta-row">
-            <a href="#fitting" class="btn hero-primary-btn" id="heroPrimaryCta">Fitting demo</a>
+            <a href="#fitting" class="btn hero-primary-btn" id="heroPrimaryCta">
+              <span class="btn-label">Fitting demo</span>
+              <span class="btn-arrow-chip" aria-hidden="true"><i class="ph ph-arrow-up-right"></i></span>
+            </a>
             <a href="#catalogue" class="hero-secondary-link" id="heroSecondaryCta">Browse catalogue</a>
           </div>
         </div>
 
-        <aside class="hero-offer-card" id="heroOfferCard" aria-label="Featured kit offer">
-          <span class="hero-offer-label">Monsoon Rain Kit · 2 pieces</span>
+        <aside class="hero-offer-card liquid-glass liquid-glass--dark" id="heroOfferCard" aria-label="Featured kit offer">
+          <div class="hero-offer-top">
+            <span class="hero-offer-label">Monsoon Rain Kit · 02 Pcs</span>
+            <span class="hero-offer-tag">Save ₹299</span>
+          </div>
           <div class="hero-offer-price-row">
             <strong class="hero-offer-price">₹2,199</strong>
-            <span class="hero-offer-compare"><s>₹2,498</s> · Save ₹299</span>
+            <span class="hero-offer-compare"><s>₹2,498</s></span>
           </div>
           <p class="hero-offer-items">14 oz Waxed Chore Jacket + 320 GSM Waffle Wool Scarf</p>
         </aside>
@@ -117,8 +130,11 @@
 
     <!-- 2. PRODUCT CATALOGUE -->
     <section class="catalogue-section" id="catalogue">
-      <div class="section-header-bar">
-        <h2 class="section-heading">Catalogue</h2>
+      <div class="section-header-bar" data-reveal>
+        <div>
+          <span class="section-kicker">[ 01 ] Collection</span>
+          <h2 class="section-heading">Catalogue</h2>
+        </div>
         <p class="section-lead">Browse all 14 small-batch pieces. Filter by category, size, or price, and add items to your bag for an in-store fitting.</p>
       </div>
 
@@ -197,13 +213,30 @@
 
     <!-- 3. THE WORKSHOP & CAPSULE SETS -->
     <section class="workshop-section" id="workshop">
+      <div class="workshop-manifesto">
+        <div class="manifesto-bar">
+          <span>EST. FORT KOCHI</span>
+          <span class="manifesto-scroll-cue"><i class="ph ph-arrow-down" aria-hidden="true"></i> CRAFTED IN SMALL BATCHES</span>
+          <span>100% NATURAL FIBRES</span>
+        </div>
+        <div class="manifesto-body">
+          <p class="manifesto-statement" id="manifestoStatement">
+            We believe great garments are built through honest cloth, not seasonal noise. Every coat, knit, and trouser is cut in Fort Kochi from slow-loomed Indian textiles made to age with salt air and wear.
+          </p>
+          <p class="manifesto-sub">
+            Woven in Kerala, Kutch, Coimbatore and Himachal. <em>Repaired for life at our studio table.</em>
+          </p>
+        </div>
+      </div>
+
       <div class="workshop-banner">
         <img class="workshop-bg" src="assets/editorial/workshop-hero.jpg" alt="Zaylo Fort Kochi workshop cutting table" loading="lazy" />
         <div class="workshop-scrim"></div>
-        <div class="workshop-content">
-          <h2 class="workshop-headline">Natural fabrics, heavy weaves, made for daily wear</h2>
+        <div class="workshop-content" data-reveal>
+          <span class="section-kicker section-kicker--light">[ 02 ] The Workshop</span>
+          <h2 class="workshop-headline">Natural fabrics, heavy weaves, <em>made for daily wear</em></h2>
           <p class="workshop-sub">Cut in small batches using cloth from weavers across Kerala and Kutch, Coimbatore and Himachal.</p>
-          <a href="#lookbook" class="btn btn-ochre">
+          <a href="#lookbook" class="btn btn-ivory">
             <span>Browse the lookbook</span>
             <i class="ph ph-book-open" aria-hidden="true"></i>
           </a>
@@ -211,7 +244,7 @@
       </div>
 
       <div class="sets-container">
-        <div class="sets-header">
+        <div class="sets-header" data-reveal>
           <h3>Outfit Sets</h3>
           <span>Matched pieces with bundle savings</span>
         </div>
@@ -223,8 +256,11 @@
 
     <!-- 4. INSIDE THE STUDIO (EXPANDING STRIPS) -->
     <section class="strips-section" id="studio-strips">
-      <div class="section-header-bar">
-        <h2 class="section-heading">Inside the studio</h2>
+      <div class="section-header-bar" data-reveal>
+        <div>
+          <span class="section-kicker">[ 03 ] Process</span>
+          <h2 class="section-heading">Inside the studio</h2>
+        </div>
         <p class="section-lead">How every piece is made, from loom weaving to steam pressing.</p>
       </div>
       <div class="strips-track" id="stripsTrack">
@@ -484,8 +520,9 @@
   <footer class="site-footer">
     <div class="footer-grid">
       <div>
-        <div class="footer-brand">ZAYLO</div>
+        <div class="footer-brand">ZAYLO<sup>®</sup></div>
         <p class="footer-copy">Small-batch menswear, handloom shirts, and free lifetime repairs at 18 Princess Street, Fort Kochi, Kerala.</p>
+        <span class="footer-coords">09°57′57″N · 76°14′34″E · FORT KOCHI</span>
       </div>
       <div class="footer-meta">
         <div>
